@@ -1,0 +1,28 @@
+{
+  "study_id": "AlphaSearch04",
+  "frozen_at": "2026-09-03T00:00:00-04:00",
+  "earliest_signal_date": "2026-09-30",
+  "evidence_mode": "prospective_only",
+  "signal": "mom_12_1",
+  "portfolio_size": 100,
+  "volatility_lookback_sessions": 63,
+  "annualization_sessions": 252,
+  "target_annualized_volatility": 0.15,
+  "maximum_exposure": 1.0,
+  "minimum_exposure": 0.0,
+  "base_one_way_cost_bps": 10.0,
+  "sensitivity_one_way_cost_bps": 25.0,
+  "minimum_completed_rebalances": 18,
+  "minimum_trading_sessions": 378,
+  "minimum_months_per_spy_sma200_state": 3,
+  "control_count": 200,
+  "control_seed": 20263904,
+  "required_data_evidence": [
+    "point_in_time_security_type",
+    "listing_and_exchange_eligibility",
+    "delisting_and_cash_merger_returns",
+    "adjustment_semantics_documented",
+    "global_session_calendar",
+    "source_arrival_timestamps"
+  ]
+}

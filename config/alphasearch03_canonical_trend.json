@@ -1,0 +1,40 @@
+{
+  "study_id": "AlphaSearch03",
+  "source_years": [2021, 2022, 2023, 2024, 2025],
+  "stage_one_end": "2024-12-31",
+  "development": ["2022-07-22", "2023-12-29"],
+  "validation": ["2024-01-02", "2024-12-31"],
+  "contextual_test": ["2025-01-02", "2025-12-31"],
+  "benchmark": "SPY",
+  "excluded_candidate_tickers": ["SPY", "QQQ", "IWM"],
+  "minimum_close": 5.0,
+  "minimum_avg_dollar_volume_20d": 10000000.0,
+  "minimum_volume": 300000.0,
+  "required_exact_history_sessions": 252,
+  "portfolio_size": 100,
+  "starting_capital": 100000.0,
+  "one_way_cost_bps": 5.0,
+  "sensitivity_one_way_cost_bps": 10.0,
+  "control_seed": 20263903,
+  "control_count": 200,
+  "bootstrap_seed": 20264903,
+  "bootstrap_draws": 2000,
+  "arms": [
+    "mom_12_1",
+    "mom_6_1",
+    "mom_12_1_above_sma200",
+    "multi_horizon",
+    "breakout_126"
+  ],
+  "primary_arm": "mom_12_1",
+  "validation_gates": {
+    "minimum_mean_candidates": 500,
+    "maximum_missing_entry_or_exit_fraction": 0.01,
+    "minimum_mean_monthly_ic": 0.0,
+    "minimum_ic_bootstrap_lower_95": 0.0,
+    "minimum_net_return": 0.0,
+    "minimum_excess_return_vs_spy": 0.0,
+    "maximum_drawdown_relative_to_spy": 0.0,
+    "minimum_control_percentile": 0.95
+  }
+}

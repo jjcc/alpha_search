@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Alpha research experiment event",
+  "type": "object",
+  "required": ["event_id", "trial_id", "event_type", "recorded_at", "payload"],
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "trial_id": {"type": "string", "format": "uuid"},
+    "event_type": {"enum": ["registered", "completed", "rejected", "errored"]},
+    "recorded_at": {"type": "string", "format": "date-time"},
+    "payload": {"type": "object"}
+  },
+  "additionalProperties": false
+}

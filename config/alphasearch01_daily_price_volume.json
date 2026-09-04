@@ -1,0 +1,15 @@
+{
+  "study_id": "AlphaSearch01",
+  "seed": 20260903,
+  "trials_per_direction": 200,
+  "source_glob": "shared/history/us-stocks-daily-adjusted-*.csv.gz",
+  "decision_time": "close",
+  "development": ["2022-01-03", "2024-12-31"],
+  "holdout": ["2025-01-02", "2025-12-31"],
+  "horizons": [1, 5, 20],
+  "main_horizon": 5,
+  "minimum_close": 5.0,
+  "minimum_avg_dollar_volume_20d": 1000000.0,
+  "minimum_history_rows": 126,
+  "directions": ["momentum", "reversal", "participation", "volatility_state"]
+}

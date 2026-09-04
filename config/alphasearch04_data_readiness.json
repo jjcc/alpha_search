@@ -1,0 +1,18 @@
+{
+  "as_of": "2026-09-03",
+  "point_in_time_security_type": false,
+  "listing_and_exchange_eligibility": false,
+  "delisting_and_cash_merger_returns": false,
+  "adjustment_semantics_documented": false,
+  "global_session_calendar": true,
+  "source_arrival_timestamps": false,
+  "notes": {
+    "audit_artifact": "artifacts/alphasearch04/data_readiness_audit.json",
+    "price_snapshot": "18,634,885 rows across 12 files, 2021-07-22 through 2026-07-22; zero duplicate ticker-date keys and 212 invalid rows.",
+    "global_session_calendar": "The 1,255 union sessions exactly match SPY sessions in the audited snapshot.",
+    "fundamentals": "Three statement histories include CIK and filing_date, but no accession/revision or arrival timestamp; they are conditional point-in-time feature inputs, not an eligibility master.",
+    "sector_lookup": "aggregation/data/ml/sector_lut.parquet has 7,410 unique tickers but mixes current yfinance GICS and SEC SIC without effective dates; it is not point-in-time eligibility evidence.",
+    "freshness": "The newest market row is 2026-07-22, so the archive is not yet capable of producing the frozen earliest 2026-09-30 signal.",
+    "blocking": "Current sources do not establish security type, listing history, delisting/cash-merger cash flows, adjustment semantics, or point-in-time arrival. Filesystem modification times are not accepted as source-arrival evidence."
+  }
+}
