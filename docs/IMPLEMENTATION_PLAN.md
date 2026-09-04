@@ -27,6 +27,10 @@
   portable visual report.
 - [x] AlphaSearch04 frozen prospective protocol, executable data-readiness
   guard, earliest-signal-date guard, and synthetic volatility-scaling tests.
+- [x] Read-only lineage and quality audit across aggregation main, `ml`,
+  `new_approach`, and `third_approach`, with non-authoritative ticker-episode and
+  ticker/CIK staging tables, strict security-master/corporate-action contracts,
+  and validators that require documented semantics as well as columns.
 - [x] Evidence-backed hypothesis index separating continuation value,
   research-only observations, rejected implementations, and untested/data-
   blocked directions, with a machine-readable registry and portable report.
@@ -47,3 +51,7 @@
    covering turnover, realistic costs, liquidity, capacity, and the actual
    capital ledger.
 5. MCTS and live execution remain out of scope.
+6. Acquire authoritative permanent-security and corporate-action sources;
+   reconcile them against the staged aggregation episode endings and CIK
+   observations, then rerun AlphaSearch04 readiness. Provisional mappings must
+   never be relabelled to satisfy the gate.

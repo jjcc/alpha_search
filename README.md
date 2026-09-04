@@ -61,6 +61,9 @@ the [AlphaSearch02 frozen proof plan](docs/alphasearch02_proof_plan.md), and the
 [AlphaSearch04 prospective plan](docs/alphasearch04_prospective_risk_managed_trend_plan.md).
 The [AlphaSearch04 readiness and implementation report](docs/alphasearch04_data_readiness_and_implementation_report.md)
 records the current gate audit and shadow-ledger state; the
+[aggregation reference-data audit](docs/alphasearch04_aggregation_reference_data_audit.md)
+traces the main, `ml`, `new_approach`, and `third_approach` data lineage and
+separates reusable staging evidence from authoritative security/action data; the
 [AlphaML01 GPU methodology review](docs/alphaml01_gpu_methodology_review.md)
 defines the highest-value future ML direction without fitting on exposed data.
 The [hypothesis index](docs/HYPOTHESIS_INDEX.md) is the authoritative registry

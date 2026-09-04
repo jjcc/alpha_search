@@ -12,7 +12,9 @@
     "global_session_calendar": "The 1,255 union sessions exactly match SPY sessions in the audited snapshot.",
     "fundamentals": "Three statement histories include CIK and filing_date, but no accession/revision or arrival timestamp; they are conditional point-in-time feature inputs, not an eligibility master.",
     "sector_lookup": "aggregation/data/ml/sector_lut.parquet has 7,410 unique tickers but mixes current yfinance GICS and SEC SIC without effective dates; it is not point-in-time eligibility evidence.",
+    "aggregation_reference_audit": "The main/ml/new_approach/third_approach audit found 98,260 ticker-gap episodes, 14,478 statement-observed ticker/CIK pairs, and 62,090 dated filtered TradingView observations. All are useful staging evidence but lack permanent security identity/effective full-universe coverage; no authoritative terminal corporate-action table was found.",
+    "aggregation_audit_artifact": "artifacts/alphasearch04/aggregation_reference_audit/audit.json",
     "freshness": "The newest market row is 2026-07-22, so the archive is not yet capable of producing the frozen earliest 2026-09-30 signal.",
-    "blocking": "Current sources do not establish security type, listing history, delisting/cash-merger cash flows, adjustment semantics, or point-in-time arrival. Filesystem modification times are not accepted as source-arrival evidence."
+    "blocking": "Current sources do not establish permanent security identity, effective security type/exchange/listing history, delisting/cash-merger/liquidation cash flows, complete adjustment semantics, or point-in-time arrival. Observed ticker episodes and CIK links are explicitly non-authoritative. Filesystem modification times are not accepted as source-arrival evidence."
   }
 }

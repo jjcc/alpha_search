@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "security-master.schema.json",
+  "title": "Alpha Research Dated Security Master Row",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "permanent_security_id", "issuer_id", "ticker", "ticker_effective_from",
+    "ticker_effective_to", "listing_start_date", "listing_end_date",
+    "security_type", "primary_exchange", "is_primary_listing",
+    "is_us_common_stock", "inclusion_flag", "inclusion_reason",
+    "effective_at", "available_at", "source_id", "source_record_id"
+  ],
+  "properties": {
+    "permanent_security_id": {"type": "string", "minLength": 1},
+    "issuer_id": {"type": ["string", "null"]},
+    "ticker": {"type": "string", "minLength": 1},
+    "ticker_effective_from": {"type": "string", "format": "date-time"},
+    "ticker_effective_to": {"type": ["string", "null"], "format": "date-time"},
+    "listing_start_date": {"type": "string", "format": "date"},
+    "listing_end_date": {"type": ["string", "null"], "format": "date"},
+    "security_type": {"type": "string", "minLength": 1},
+    "primary_exchange": {"type": "string", "minLength": 1},
+    "is_primary_listing": {"type": "boolean"},
+    "is_us_common_stock": {"type": "boolean"},
+    "inclusion_flag": {"type": "boolean"},
+    "inclusion_reason": {"type": "string"},
+    "effective_at": {"type": "string", "format": "date-time"},
+    "available_at": {"type": "string", "format": "date-time"},
+    "source_id": {"type": "string", "minLength": 1},
+    "source_record_id": {"type": "string", "minLength": 1}
+  }
+}

@@ -14,6 +14,14 @@ stocks, listing intervals, delisting/cash-merger proceeds, the provider's
 adjustment rules, or source-arrival time. Five of six frozen prerequisites
 therefore fail.
 
+An expanded read-only audit of the aggregation main project, `ml`,
+`new_approach`, and `third_approach` found useful staging evidence but no source
+that changes these gates. The 98,260-row “security episode” catalog is generated
+from ticker price gaps, not permanent identity; the statement/CIK and current
+sector bridges are not effective-dated; and no branch contains terminal
+corporate-action valuation. See the dedicated aggregation reference-data audit
+for the complete lineage and counts.
+
 The risk-managed shadow engine is now implemented without looking at a new
 market outcome. It constructs a strict 63-return equal-weight volatility
 history from 64 exact-session closes, moves to cash when that history is
@@ -60,6 +68,15 @@ classification. It has no effective dates. It is suitable for descriptive
 sector features or coverage analysis, but not for proving historical listing
 eligibility or sector membership.
 
+The sister project also contains two reusable but non-authoritative bridges:
+98,260 observed ticker-gap episodes across 40,231 tickers and 14,478
+statement-observed ticker/CIK pairs. They are now copied into explicitly labelled
+staging tables with source hashes and false gate-eligibility flags. TradingView
+preserves exchange and stock type for 62,090 filtered candidate observations,
+but only from 157 candidate snapshots beginning June 19, 2026; it is not a
+full-universe history. None of these assets supplies delisting returns, merger
+consideration, liquidation distributions, or symbol-successor links.
+
 ## Implemented safeguards preserve the frozen test
 
 The implementation adds four boundaries needed before unattended observation:
@@ -75,9 +92,11 @@ The implementation adds four boundaries needed before unattended observation:
    immutable hash-chained events. Unique constraints prevent a second terminal
    outcome or duplicate daily mark for the same observation date.
 
-The full repository suite passes 26 tests, including synthetic causal sizing,
+The full repository suite passes 29 tests, including synthetic causal sizing,
 missing-history cash behavior, cost reservation, missing-exit refusal,
 append-only mutation rejection, terminal uniqueness, and hash-chain checks.
+The added reference-data cases reject episode-shaped tables and terminal actions
+without valuation while accepting a complete, authoritative synthetic row.
 
 ## Limitations and robustness boundaries
 
@@ -110,6 +129,11 @@ append-only mutation rejection, terminal uniqueness, and hash-chain checks.
    empty prospective ledger. Do not backfill 2026-09-30 if readiness is achieved
    later.
 
+Use the aggregation episode endings as an exception/reconciliation queue after
+an authoritative source arrives, not as inferred delistings. Use the CIK bridge
+only as supporting issuer evidence because its relationship to ticker is many-
+to-many.
+
 ## Further questions
 
 - Does the upstream vendor expose a reference-security endpoint and corporate-
@@ -123,6 +147,9 @@ append-only mutation rejection, terminal uniqueness, and hash-chain checks.
 ## Reproducible evidence
 
 - Machine audit: `artifacts/alphasearch04/data_readiness_audit.json`
+- Aggregation lineage/gap audit: `artifacts/alphasearch04/aggregation_reference_audit/audit.json`
+- Audited staging tables: `artifacts/alphasearch04/aggregation_reference_audit/*.parquet`
+- Target contracts: `schemas/security-master.schema.json` and `schemas/corporate-actions.schema.json`
 - Readiness decision: `artifacts/alphasearch04/readiness.json`
 - Empty prospective ledger: `artifacts/alphasearch04/prospective_events.sqlite`
 - Audit command: `python scripts/audit_alphasearch04_data.py`

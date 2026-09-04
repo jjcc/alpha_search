@@ -1,0 +1,43 @@
+{
+  "policy_id": "AlphaSearch04-existing-source-v1",
+  "adopted_at": "2026-09-03T00:00:00-04:00",
+  "evidence_status_at_adoption": "zero_prospective_observations",
+  "source": "Eroya",
+  "scope": "prospective_only",
+  "security_identity": {
+    "endpoint": "/reference/tickers",
+    "permanent_security_id": "share_class_figi",
+    "fallback_id_allowed": false,
+    "capture": "complete active US stocks directory at each signal decision",
+    "historical_interval_claim": false,
+    "eligibility_requires_stable_id": true
+  },
+  "corporate_actions": {
+    "catalog_claims": ["stock_splits", "dividends", "ticker_events"],
+    "routes_in_openapi_1_7_0": false,
+    "use_only_after_live_capability_receipt": true,
+    "unsupported_as_complete_terminal_valuation": true
+  },
+  "terminal_event_policy": {
+    "trigger": "held listing becomes inactive, disappears, or cannot be priced",
+    "new_entries_allowed": false,
+    "value_while_unresolved_per_share": 0.0,
+    "settlement": "append confirmed cash or successor shares only when observed",
+    "retroactive_optimistic_imputation_allowed": false,
+    "promotion_with_unresolved_event_allowed": false
+  },
+  "source_receipts": {
+    "required": true,
+    "fields": ["request_url", "requested_at", "received_at", "http_status", "request_id", "body_sha256", "body_bytes"],
+    "credentials_persisted": false,
+    "overwrite_allowed": false
+  },
+  "activation_gate": {
+    "complete_reference_snapshot": true,
+    "stable_id_coverage_active_us_common_stocks": 1.0,
+    "duplicate_stable_ids": 0,
+    "fresh_complete_price_delivery": true,
+    "adjustment_reconciliation_passed": true,
+    "corporate_action_capability_receipt_or_terminal_fallback": true
+  }
+}
