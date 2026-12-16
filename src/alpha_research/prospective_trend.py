@@ -83,6 +83,7 @@ def selected_basket_returns(
     selected_tickers: Sequence[str],
     *,
     lookback_sessions: int = 63,
+    split_multipliers: Mapping[str, Sequence[float]] | None = None,
 ) -> np.ndarray | None:
     """Build strict equal-weight basket returns from 64 exact-session closes.
 
@@ -101,7 +102,18 @@ def selected_basket_returns(
             return None
         histories.append(values)
     matrix = np.vstack(histories)
-    returns = matrix[:, 1:] / matrix[:, :-1] - 1.0
+    multipliers: list[np.ndarray] = []
+    for ticker in selected_tickers:
+        values = (
+            np.ones(lookback_sessions, dtype=float)
+            if split_multipliers is None or ticker not in split_multipliers
+            else np.asarray(split_multipliers[ticker], dtype=float)
+        )
+        if values.size != lookback_sessions or not np.all(np.isfinite(values)) or np.any(values <= 0):
+            return None
+        multipliers.append(values)
+    split_matrix = np.vstack(multipliers)
+    returns = (matrix[:, 1:] * split_matrix) / matrix[:, :-1] - 1.0
     basket = np.mean(returns, axis=0)
     return basket if basket.size == lookback_sessions and np.all(np.isfinite(basket)) else None
 
@@ -114,9 +126,13 @@ def basket_exposure_decision(
     annualization_sessions: int = 252,
     target_annualized_volatility: float = 0.15,
     maximum_exposure: float = 1.0,
+    split_multipliers: Mapping[str, Sequence[float]] | None = None,
 ) -> ExposureDecision:
     returns = selected_basket_returns(
-        close_history, selected_tickers, lookback_sessions=lookback_sessions
+        close_history,
+        selected_tickers,
+        lookback_sessions=lookback_sessions,
+        split_multipliers=split_multipliers,
     )
     if returns is None:
         return ExposureDecision(0.0, None, 0, "cash_invalid_or_incomplete_basket_history")
@@ -129,6 +145,41 @@ def basket_exposure_decision(
     )
 
 
+def apply_split_to_holding(
+    shares: Mapping[str, float], *, ticker: str, split_from: float, split_to: float
+) -> dict[str, float]:
+    """Apply a confirmed split at its execution date without changing value."""
+    if not math.isfinite(split_from) or not math.isfinite(split_to) or split_from <= 0 or split_to <= 0:
+        raise ValueError("split terms must be finite and positive")
+    updated = dict(shares)
+    if ticker in updated:
+        updated[ticker] = float(updated[ticker]) * split_to / split_from
+    return updated
+
+
+def apply_cash_dividend(
+    *, cash: float, shares: Mapping[str, float], ticker: str, cash_per_share: float
+) -> float:
+    """Credit a confirmed cash dividend without altering the price series."""
+    if not math.isfinite(cash) or cash < 0 or not math.isfinite(cash_per_share) or cash_per_share < 0:
+        raise ValueError("cash and cash_per_share must be finite and non-negative")
+    return float(cash) + float(shares.get(ticker, 0.0)) * cash_per_share
+
+
+def settle_terminal_cash(
+    *, cash: float, shares: Mapping[str, float], ticker: str, cash_per_share: float
+) -> tuple[dict[str, float], float]:
+    """Append confirmed terminal cash and remove the zero-valued claim."""
+    updated = dict(shares)
+    quantity = float(updated.pop(ticker, 0.0))
+    if not math.isfinite(quantity) or quantity < 0:
+        raise ValueError("terminal quantity must be finite and non-negative")
+    settled_cash = apply_cash_dividend(
+        cash=cash, shares={ticker: quantity}, ticker=ticker, cash_per_share=cash_per_share
+    )
+    return updated, settled_cash
+
+
 def rebalance_at_open(
     *,
     current_shares: Mapping[str, float],
@@ -138,6 +189,7 @@ def rebalance_at_open(
     target_exposure: float,
     one_way_cost_bps: float,
     intended_portfolio_size: int | None = None,
+    unresolved_terminal_tickers: Sequence[str] = (),
 ) -> RebalanceDecision:
     """Rebalance a shadow account with costs and unavailable entries in cash.
 
@@ -158,12 +210,20 @@ def rebalance_at_open(
     slots = intended_portfolio_size if intended_portfolio_size is not None else len(selected)
     if slots <= 0 or len(selected) > slots:
         raise ValueError("intended_portfolio_size must cover every selected ticker")
+    unresolved = set(unresolved_terminal_tickers)
+    if unresolved & set(selected):
+        raise ValueError("an unresolved terminal ticker cannot be selected")
 
     current_values: dict[str, float] = {}
+    unresolved_shares: dict[str, float] = {}
     for ticker, shares in current_shares.items():
         price = float(open_prices.get(ticker, float("nan")))
         if not math.isfinite(shares) or shares < 0:
             raise ValueError(f"invalid shares for {ticker}")
+        if ticker in unresolved:
+            current_values[ticker] = 0.0
+            unresolved_shares[ticker] = float(shares)
+            continue
         if shares and (not math.isfinite(price) or price <= 0):
             raise ValueError(f"missing explicit exit/open value for existing holding {ticker}")
         current_values[ticker] = float(shares) * price
@@ -198,6 +258,7 @@ def rebalance_at_open(
 
     transaction_cost = equity - net_equity
     shares = {ticker: value / valid_entries[ticker] for ticker, value in target_values.items()}
+    shares.update(unresolved_shares)
     risky_value = sum(target_values.values())
     cash = net_equity - risky_value
     if cash < -max(1e-8, equity * 1e-10):
@@ -218,12 +279,19 @@ def rebalance_at_open(
 
 
 def mark_to_close(
-    shares: Mapping[str, float], cash: float, close_prices: Mapping[str, float]
+    shares: Mapping[str, float],
+    cash: float,
+    close_prices: Mapping[str, float],
+    *,
+    unresolved_terminal_tickers: Sequence[str] = (),
 ) -> DailyMark:
     risky_value = 0.0
+    unresolved = set(unresolved_terminal_tickers)
     for ticker, quantity in shares.items():
         price = float(close_prices.get(ticker, float("nan")))
-        if not math.isfinite(price) or price <= 0:
+        if ticker in unresolved:
+            price = 0.0
+        elif not math.isfinite(price) or price <= 0:
             raise ValueError(f"missing explicit close/corporate-action value for {ticker}")
         risky_value += float(quantity) * price
     equity = float(cash) + risky_value

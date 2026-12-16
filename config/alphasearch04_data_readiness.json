@@ -1,11 +1,12 @@
 {
-  "as_of": "2026-09-03",
-  "point_in_time_security_type": false,
-  "listing_and_exchange_eligibility": false,
+  "as_of": "2026-09-04",
+  "point_in_time_security_type": true,
+  "listing_and_exchange_eligibility": true,
   "delisting_and_cash_merger_returns": false,
-  "adjustment_semantics_documented": false,
+  "terminal_event_handling": true,
+  "adjustment_semantics_documented": true,
   "global_session_calendar": true,
-  "source_arrival_timestamps": false,
+  "source_arrival_timestamps": true,
   "notes": {
     "audit_artifact": "artifacts/alphasearch04/data_readiness_audit.json",
     "price_snapshot": "18,634,885 rows across 12 files, 2021-07-22 through 2026-07-22; zero duplicate ticker-date keys and 212 invalid rows.",
@@ -14,7 +15,13 @@
     "sector_lookup": "aggregation/data/ml/sector_lut.parquet has 7,410 unique tickers but mixes current yfinance GICS and SEC SIC without effective dates; it is not point-in-time eligibility evidence.",
     "aggregation_reference_audit": "The main/ml/new_approach/third_approach audit found 98,260 ticker-gap episodes, 14,478 statement-observed ticker/CIK pairs, and 62,090 dated filtered TradingView observations. All are useful staging evidence but lack permanent security identity/effective full-universe coverage; no authoritative terminal corporate-action table was found.",
     "aggregation_audit_artifact": "artifacts/alphasearch04/aggregation_reference_audit/audit.json",
-    "freshness": "The newest market row is 2026-07-22, so the archive is not yet capable of producing the frozen earliest 2026-09-30 signal.",
-    "blocking": "Current sources do not establish permanent security identity, effective security type/exchange/listing history, delisting/cash-merger/liquidation cash flows, complete adjustment semantics, or point-in-time arrival. Observed ticker episodes and CIK links are explicitly non-authoritative. Filesystem modification times are not accepted as source-arrival evidence."
+    "eroya_reference_capture": "The 2026-09-04 live active directory contains 13,154 rows, including 5,318 US common-stock rows. The policy admits only rows with share-class FIGI; an August 31 diagnostic candidate join retained 1,787 of 1,968 common stocks and excluded 181 without stable IDs. The current snapshot is not retroactive evidence for August 31.",
+    "eroya_inactive_capture": "The live inactive directory contains 23,469 ticker records. Repeated FIGIs across historical tickers are retained as lineage evidence, not deduplicated into invented effective intervals.",
+    "freshness": "Thirty-one Eroya all-market daily files extend the available market data from 2026-07-23 through 2026-09-03. All listed byte sizes match and every file has a provider publication timestamp and local retrieval/hash receipt.",
+    "ticker_collision_exclusion": "The flat files contain two conflicting rows per date for BCPC and TPC because the directory has simultaneous security types under those ticker strings. Both tickers are excluded from prospective eligibility; the remaining 385,799 new rows have unique ticker-date keys.",
+    "adjustment_semantics": "Flat-file OHLC is unadjusted: 105 of 106 joined split examples were unadjusted-like, zero were adjusted-like, and one was ambiguous. Returns and holdings apply split_to/split_from only on the execution date; confirmed dividends are appended to cash on pay date.",
+    "terminal_policy": "Eroya exposes inactive tickers, dated ticker events, splits, and dividends but not complete merger/liquidation consideration or a vendor delisting return. A held unresolved terminal event is marked at zero pending confirmed cash or successor shares; new entry is forbidden and promotion is forbidden while any event remains unresolved.",
+    "readiness_scope": "Infrastructure prerequisites pass for a prospective-only population under the pre-observation amendment. This does not admit any past signal: a fresh complete reference/action/price capture is still required at the first future month-end.",
+    "legacy_delisting_field": "delisting_and_cash_merger_returns remains false as a factual source-coverage field, but it is no longer a required evidence key after the zero-observation terminal-policy amendment."
   }
 }

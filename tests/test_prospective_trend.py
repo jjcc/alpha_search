@@ -1,18 +1,23 @@
 import unittest
 from contextlib import closing
 from datetime import date
+import json
+from pathlib import Path
 import sqlite3
 import tempfile
 
 import numpy as np
 
 from alpha_research.prospective_trend import (
+    apply_split_to_holding,
+    apply_cash_dividend,
     ProspectiveLedger,
     basket_exposure_decision,
     mark_to_close,
     readiness,
     rebalance_at_open,
     selected_basket_returns,
+    settle_terminal_cash,
     validate_prospective_signal_date,
     volatility_scaled_exposure,
 )
@@ -55,6 +60,16 @@ class ProspectiveTrendTests(unittest.TestCase):
         self.assertEqual(result["missing_requirements"], ["delisting_returns"])
         self.assertEqual(result["decision"], "blocked_data_prerequisites")
 
+    def test_repository_data_policy_is_ready_only_for_future_signal(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        config = json.loads((root / "config/alphasearch04_prospective_risk_managed_trend.json").read_text())
+        evidence = json.loads((root / "config/alphasearch04_data_readiness.json").read_text())
+        result = readiness(config, evidence)
+        self.assertTrue(result["ready_for_prospective_observation"])
+        self.assertEqual(result["decision"], "ready_wait_for_future_signal")
+        self.assertEqual(result["earliest_signal_date"], "2026-09-30")
+        self.assertTrue(config["data_policy_amendment"]["adopted_before_prospective_observations"])
+
     def test_exposed_date_is_rejected_and_future_date_is_allowed(self) -> None:
         with self.assertRaises(ValueError):
             validate_prospective_signal_date(date(2026, 9, 2), self.config)
@@ -72,6 +87,20 @@ class ProspectiveTrendTests(unittest.TestCase):
         decision = basket_exposure_decision({"A": a}, ["A", "MISSING"])
         self.assertEqual(decision.exposure, 0.0)
         self.assertEqual(decision.status, "cash_invalid_or_incomplete_basket_history")
+
+    def test_split_multiplier_removes_mechanical_price_jump(self) -> None:
+        closes = np.full(64, 100.0)
+        closes[-1] = 10.0
+        multipliers = np.ones(63)
+        multipliers[-1] = 10.0
+        result = selected_basket_returns(
+            {"A": closes}, ["A"], split_multipliers={"A": multipliers}
+        )
+        self.assertAlmostEqual(result[-1], 0.0)
+        updated = apply_split_to_holding(
+            {"A": 5.0, "B": 2.0}, ticker="A", split_from=1.0, split_to=10.0
+        )
+        self.assertEqual(updated, {"A": 50.0, "B": 2.0})
 
     def test_rebalance_reserves_cash_for_costs_and_missing_entries(self) -> None:
         decision = rebalance_at_open(
@@ -100,6 +129,37 @@ class ProspectiveTrendTests(unittest.TestCase):
                 target_exposure=0.5,
                 one_way_cost_bps=10.0,
             )
+
+    def test_unresolved_terminal_position_is_explicitly_zero_until_settlement(self) -> None:
+        decision = rebalance_at_open(
+            current_shares={"OLD": 10.0},
+            current_cash=100.0,
+            open_prices={},
+            selected_tickers=["NEW"],
+            target_exposure=0.0,
+            one_way_cost_bps=10.0,
+            unresolved_terminal_tickers=["OLD"],
+        )
+        self.assertEqual(decision.shares["OLD"], 10.0)
+        mark = mark_to_close(
+            decision.shares,
+            decision.cash,
+            {},
+            unresolved_terminal_tickers=["OLD"],
+        )
+        self.assertEqual(mark.equity, decision.cash)
+        remaining, cash = settle_terminal_cash(
+            cash=decision.cash,
+            shares=decision.shares,
+            ticker="OLD",
+            cash_per_share=3.0,
+        )
+        self.assertNotIn("OLD", remaining)
+        self.assertEqual(cash, decision.cash + 30.0)
+        self.assertEqual(
+            apply_cash_dividend(cash=100.0, shares={"A": 5.0}, ticker="A", cash_per_share=0.5),
+            102.5,
+        )
 
     def test_prospective_ledger_is_append_only_unique_and_hash_chained(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

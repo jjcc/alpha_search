@@ -1,0 +1,33 @@
+{
+  "study_id": "AlphaStrategy01",
+  "frozen_at": "2026-09-04T10:00:00-04:00",
+  "purpose": "retrospective implementation diagnostic, not independent proof",
+  "source_study": "AlphaSearch03",
+  "source_artifact": "artifacts/alphasearch03/stage_one",
+  "source_end": "2024-12-31",
+  "sealed_dates_excluded": ["2025-01-01", "2025-12-31"],
+  "primary_arm": "mom_12_1",
+  "portfolio_size": 100,
+  "volatility_lookback_sessions": 63,
+  "annualization_sessions": 252,
+  "target_annualized_volatility": 0.15,
+  "maximum_exposure": 1.0,
+  "base_one_way_cost_bps": 10.0,
+  "stress_one_way_cost_bps": 25.0,
+  "control_count": 200,
+  "regime_benchmark": "SPY",
+  "regime_sma_sessions": 200,
+  "development": ["2022-08-01", "2023-12-29"],
+  "validation": ["2024-01-02", "2024-12-31"],
+  "diagnostic_gates": {
+    "minimum_validation_net_return": 0.0,
+    "minimum_stress_validation_net_return": 0.0,
+    "minimum_drawdown_reduction_fraction": 0.20,
+    "minimum_return_retention_fraction": 0.70,
+    "require_sharpe_ab_than_unscaled": true,
+    "require_drawdown_no_worse_than_spy": true,
+    "minimum_control_percentile": 0.95,
+    "maximum_missing_entry_or_exit_fraction": 0.005,
+    "maximum_single_name_share_of_positive_gross_profit": 0.20
+  }
+}

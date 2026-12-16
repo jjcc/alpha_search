@@ -34,6 +34,23 @@
 - [x] Evidence-backed hypothesis index separating continuation value,
   research-only observations, rejected implementations, and untested/data-
   blocked directions, with a machine-readable registry and portable report.
+- [x] Eroya prospective source adapter with redacted immutable receipts,
+  provider-cursor gateway routing, active/inactive security-directory captures,
+  dated split/dividend/ticker-event capability evidence, and current daily-file
+  publication receipts.
+- [x] Raw daily-file normalization, deterministic exclusion of two ambiguous
+  ticker keys, empirical split-semantics audit, and split-aware volatility and
+  holdings accounting.
+- [x] AlphaStrategy01 frozen retrospective diagnostic for the exact 15%
+  volatility-scaled top-100 momentum rule, including 10/25-bps costs, 200
+  matched controls, concentration, regime, exception, and capital-path checks.
+  Decision: `diagnostic_failure`; sealed 2025 remained unread.
+- [x] AlphaStrategy02 frozen standalone monthly SPY/SMA200 diagnostic with
+  next-open timing, 10/25-bps costs, 200 state-permutation controls, yearly
+  decomposition, and capital-path checks. Decision: `diagnostic_failure`.
+- [x] Combined strategy-extraction report and hypothesis-registry update that
+  distinguish the positive 12-minus-1 signal evidence from failed portfolio
+  implementations.
 
 ## Gate-controlled next work
 
@@ -42,16 +59,22 @@
 2. AlphaSearch03 is closed as `stop_before_contextual_2025`: prediction,
    profitability, benchmark return, and matched controls passed, while maximum
    drawdown and missing-price coverage failed. The 2025 source remained sealed.
-3. AlphaSearch04 is frozen as a prospective 15%-volatility-scaled trend study.
-   It must not treat exposed 2024–2026 outcomes as proof and cannot start its
-   evidence clock until the point-in-time security and delisting-data
-   prerequisites are satisfied. Current machine decision:
-   `blocked_data_prerequisites`.
-4. Only a proof-passing signal may enter a separately frozen monetisation study
+3. AlphaStrategy01 rejected the exact 15%/63-session/top-100 risk overlay on
+   exposed history. Do not tune its target, lookback, or portfolio size on the
+   same dates. Keep AlphaSearch04 dormant unless genuinely new evidence makes
+   its 18-month prospective observation cost worthwhile.
+4. AlphaStrategy02 rejected the exact monthly SPY/SMA200 timing rule. Do not
+   tune the moving-average threshold on the same dates.
+5. The next equity direction must add a genuinely point-in-time feature layer
+   before executing the already frozen AlphaML01 linear-versus-GPU-ranker
+   comparison. Momentum may enter only as a feature, not a strategy label.
+6. A conceptually separate diversified futures/FX time-series-trend study is
+   allowed only after a continuous, roll-aware, collateral-aware source exists.
+7. Only a proof-passing signal may enter a separately frozen monetisation study
    covering turnover, realistic costs, liquidity, capacity, and the actual
    capital ledger.
-5. MCTS and live execution remain out of scope.
-6. Acquire authoritative permanent-security and corporate-action sources;
-   reconcile them against the staged aggregation episode endings and CIK
-   observations, then rerun AlphaSearch04 readiness. Provisional mappings must
-   never be relabelled to satisfy the gate.
+8. MCTS and live execution remain out of scope.
+9. At each future month-end, capture Eroya prices, active/inactive directories,
+   and same-day corporate actions with receipts. Exclude missing FIGIs and
+   ambiguous ticker rows; keep unresolved terminal holdings at zero pending
+   confirmed settlement. Provisional mappings must never satisfy the gate.

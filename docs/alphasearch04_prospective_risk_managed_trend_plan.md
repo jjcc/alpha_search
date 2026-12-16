@@ -5,6 +5,35 @@
 This protocol is frozen on 2026-09-03 after AlphaSearch03 and before any new
 monthly observation. It is research-only.
 
+### Pre-observation data-policy amendment — 2026-09-04
+
+No prospective signal or market outcome had been registered when this
+amendment was adopted. Eroya is the single prospective source for the stock
+directory, inactive-symbol directory, ticker events, splits, dividends, and
+new daily aggregate files. Every response/file requires an arrival timestamp,
+hash, and immutable receipt.
+
+Only active US common-stock rows with a non-null share-class FIGI are eligible.
+No CIK, ticker, or price-gap episode may substitute for a permanent security
+identifier. Conflicting ticker-only daily rows are excluded in full. This is a
+population-integrity rule, not a new alpha feature.
+
+Eroya's daily flat-file OHLC is raw/unadjusted. On a split execution date,
+daily return is `close[t] * (split_to / split_from) / close[t-1] - 1`, and an
+existing holding's shares are multiplied by the same ratio before valuation.
+Cash dividends are credited on the confirmed pay date only when their record
+was already available.
+
+Eroya does not provide complete merger/liquidation consideration or a vendor
+delisting return. If a held security disappears or becomes inactive without a
+confirmed settlement, new entry is forbidden and its provisional value is
+zero. Confirmed later cash or successor shares are appended as a new ledger
+event; no optimistic value is backfilled. No promotion decision is allowed
+while any terminal event remains unresolved. This conservative treatment
+replaces the original requirement that explicit terminal proceeds must exist
+before observation, while preserving the original falsifier against benefiting
+from unresolved events.
+
 Can a fixed volatility-scaled version of the canonical 12-minus-1 stock
 momentum portfolio retain positive trend returns while materially improving
 the daily marked drawdown and risk efficiency that failed AlphaSearch03?
@@ -31,7 +60,8 @@ prerequisites below are satisfied; the earliest possible signal is 2026-09-30.
 The prospective clock cannot start until the dataset provides or documents:
 
 1. point-in-time security type and listing/exchange eligibility;
-2. explicit delisting, cash-merger, and symbol-change returns;
+2. dated ticker/inactive events plus the conservative unresolved-terminal
+   workflow in the pre-observation amendment;
 3. split/dividend-adjustment semantics for open and close;
 4. a complete global session calendar and immutable file hashes; and
 5. daily source-arrival timestamps sufficient to prove as-of availability.
@@ -144,4 +174,3 @@ quiet market period that never exercises scaling is insufficient evidence.
 - Primary, baseline, SPY, and matched-control artifacts under one fixed budget.
 - IC, return, drawdown, regime, cost, capacity, and contribution analysis.
 - A final report with an explicit pass/fail decision and no live action.
-

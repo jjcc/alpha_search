@@ -26,17 +26,22 @@ def main() -> int:
         "--active", choices=("true", "false"), default="true",
         help="Capture active or inactive records; keep them in separate immutable captures",
     )
+    parser.add_argument("--requests-per-minute", type=float, default=5.0)
     args = parser.parse_args()
 
     key = os.environ.get(args.api_key_env)
     if not key:
         print(json.dumps({"decision": "blocked_missing_credential", "missing_env": args.api_key_env}))
         return 2
+    if args.requests_per_minute <= 0:
+        raise ValueError("requests-per-minute must be positive")
     observed_at = datetime.now(timezone.utc)
     params = {"market": "stocks", "active": args.active, "limit": 1000, "sort": "ticker"}
     if args.as_of:
         params["date"] = args.as_of
-    client = EroyaClient(key, base_url=args.base_url)
+    client = EroyaClient(
+        key, base_url=args.base_url, request_interval_seconds=60.0 / args.requests_per_minute
+    )
     records, receipts = client.get_all("reference/tickers", params)
     frame, profile = normalize_ticker_snapshot(records, observed_at=observed_at)
     capture_id = observed_at.strftime("%Y%m%dT%H%M%S.%fZ")

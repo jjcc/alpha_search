@@ -1,6 +1,12 @@
 {
   "study_id": "AlphaSearch04",
   "frozen_at": "2026-09-03T00:00:00-04:00",
+  "data_policy_amendment": {
+    "policy_id": "AlphaSearch04-existing-source-v1",
+    "adopted_at": "2026-09-04T09:00:00-04:00",
+    "adopted_before_prospective_observations": true,
+    "reason": "Use Eroya prospective reference/action snapshots with conservative unresolved-terminal valuation"
+  },
   "earliest_signal_date": "2026-09-30",
   "evidence_mode": "prospective_only",
   "signal": "mom_12_1",
@@ -20,7 +26,7 @@
   "required_data_evidence": [
     "point_in_time_security_type",
     "listing_and_exchange_eligibility",
-    "delisting_and_cash_merger_returns",
+    "terminal_event_handling",
     "adjustment_semantics_documented",
     "global_session_calendar",
     "source_arrival_timestamps"

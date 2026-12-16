@@ -27,26 +27,36 @@ AlphaSearch03 is now complete. Its fixed 12-minus-1 momentum portfolio showed
 positive 2024 prediction and return evidence, but failed the predeclared
 drawdown and missing-price gates. Its decision is
 `stop_before_contextual_2025`; the study did not read 2025. AlphaSearch04 is a
-frozen prospective risk-managed trend protocol and cannot accumulate evidence
-until genuinely new dates and the required security/delisting metadata exist.
+frozen prospective risk-managed trend protocol. Its exact 15%-volatility
+overlay was subsequently diagnosed on exposed history as AlphaStrategy01: it
+cut 2024 drawdown by 43.4% but retained only 47.3% of unscaled return and failed
+four complete-strategy gates. AlphaStrategy02 separately rejected monthly
+SPY/SMA200 timing after it retained 59.5% of buy-and-hold return and ranked at
+the 50th percentile of 200 matched controls. Neither result opened 2025.
+
+AlphaSearch04 cannot accumulate evidence until genuinely new dates and a
+complete as-of source capture exist. Its
+pre-observation Eroya policy, immutable source receipts, current/inactive
+directory capture, split/dividend capability checks, and raw-price split
+handling are implemented. No prospective signal has been registered.
 
 ## Reproduction
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
-PYTHONPATH=src python -m alpha_research.alphasearch01 build-panel \
+.venv/bin/python -m pytest -q
+PYTHONPATH=src .venv/bin/python -m alpha_research.alphasearch01 build-panel \
   --config config/alphasearch01_daily_price_volume.json \
   --output artifacts/alphasearch01
-PYTHONPATH=src python -m alpha_research.alphasearch01 run \
+PYTHONPATH=src .venv/bin/python -m alpha_research.alphasearch01 run \
   --config config/alphasearch01_daily_price_volume.json \
   --output artifacts/alphasearch01
-PYTHONPATH=src python -m alpha_research.canonical_trend build-stage-one \
+PYTHONPATH=src .venv/bin/python -m alpha_research.canonical_trend build-stage-one \
   --config config/alphasearch03_canonical_trend.json \
   --output artifacts/alphasearch03/stage_one
-PYTHONPATH=src python -m alpha_research.canonical_trend evaluate-stage-one \
+PYTHONPATH=src .venv/bin/python -m alpha_research.canonical_trend evaluate-stage-one \
   --config config/alphasearch03_canonical_trend.json \
   --output artifacts/alphasearch03/stage_one
-PYTHONPATH=src python -m alpha_research.prospective_trend check-readiness \
+PYTHONPATH=src .venv/bin/python -m alpha_research.prospective_trend check-readiness \
   --config config/alphasearch04_prospective_risk_managed_trend.json \
   --evidence config/alphasearch04_data_readiness.json \
   --output artifacts/alphasearch04/readiness.json
@@ -59,8 +69,16 @@ the [AlphaSearch02 frozen proof plan](docs/alphasearch02_proof_plan.md), and the
 [AlphaSearch02 proof report](docs/alphasearch02_proof_report.md), the
 [AlphaSearch03 report](docs/alphasearch03_canonical_trend_report.md), and the
 [AlphaSearch04 prospective plan](docs/alphasearch04_prospective_risk_managed_trend_plan.md).
+The [clear trend strategy candidate](docs/CLEAR_TREND_STRATEGY.md) gives the
+complete entry, ranking, sizing, exit, cost, and evaluation rules in one place,
+and now records why that exact candidate was rejected. The
+[trend strategy extraction report](docs/trend_strategy_extraction_report.md)
+compares both completed implementation diagnostics and states the remaining
+research value.
 The [AlphaSearch04 readiness and implementation report](docs/alphasearch04_data_readiness_and_implementation_report.md)
 records the current gate audit and shadow-ledger state; the
+[AlphaSearch04 Eroya source runbook](docs/alphasearch04_source_runbook.md)
+defines the five-request-per-minute daily and month-end capture procedure; the
 [aggregation reference-data audit](docs/alphasearch04_aggregation_reference_data_audit.md)
 traces the main, `ml`, `new_approach`, and `third_approach` data lineage and
 separates reusable staging evidence from authoritative security/action data; the
@@ -68,4 +86,4 @@ separates reusable staging evidence from authoritative security/action data; the
 defines the highest-value future ML direction without fitting on exposed data.
 The [hypothesis index](docs/HYPOTHESIS_INDEX.md) is the authoritative registry
 of valuable, rejected, untested, and data-blocked research directions; its
-portable visual summary is under `artifacts/hypothesis_index/report.html`.
+bounded visual artifact is under `artifacts/hypothesis_index/artifact.json`.

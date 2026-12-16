@@ -7,20 +7,17 @@ Updated: 2026-09-04
 - **Continue one signal, not one finished strategy.** Canonical 12-minus-1
   momentum has the strongest evidence: positive IC, a positive whole-date
   interval, and performance above SPY and all matched controls. Its exact
-  portfolio failed drawdown and execution-quality gates, so continuation means
-  prospective risk management—not trading.
+  portfolio and both tested risk overlays failed complete strategy gates.
 - **Keep two random-search effects only as research watchlist items.** Low
   volatility and the low-range/weak-winner composite showed nontrivial raw
   structure, but failed multiple-testing defenses. Multi-horizon momentum is
   also parked because choosing it after viewing 2024 would be biased.
-- **Reject six implementations as tested.** The generic momentum grammar,
-  short reversal, relative-volume participation, stock-level SMA200 filter,
-  six-minus-1 momentum, and 126-session breakout did not establish the claimed
-  edge or solve the stated portfolio problem.
-- **Do not confuse untested with rejected.** RSI, market-index trend timing,
-  emergence/sector relative strength, diversified futures trend, and options/GEX
-  have no valid local test. Options/GEX and several point-in-time features are
-  data-blocked.
+- **Reject eight implementations as tested.** The 15% volatility overlay and
+  standalone SPY/SMA200 timing now join the six earlier implementations that
+  did not establish their claimed edge or solve the stated portfolio problem.
+- **Do not confuse untested with rejected.** RSI, emergence/sector relative
+  strength, diversified futures trend, and options/GEX have no valid local
+  test. Options/GEX and several point-in-time features are data-blocked.
 
 ## Status Definitions
 
@@ -41,8 +38,7 @@ Updated: 2026-09-04
 
 | ID | Hypothesis | Status | Evidence | Permissible next action |
 |---|---|---|---|---|
-| HYP-001 | Canonical 12-minus-1 cross-sectional stock momentum | Continue signal research | Mean 21-session IC 0.0746 with whole-date 95% interval [0.0060, 0.1448]; net return 35.5% versus SPY 23.2%; exceeded all 200 matched random controls. | Keep the rank fixed and continue only through the prospective AlphaSearch04 risk-managed shadow study. Do not trade or reopen AlphaSearch03's 2025 stage. |
-| HYP-002 | 15% volatility-scaled 12-minus-1 momentum | Priority next, implementation ready / outcome untested | The plan directly targets AlphaSearch03's excessive 32.3% annualized volatility while preserving the successful rank signal. | Satisfy the five data prerequisites, then start the immutable prospective shadow ledger at a future complete month-end. Require at least 18 rebalances. |
+| HYP-001 | Canonical 12-minus-1 cross-sectional stock momentum | Continue signal research | Mean 21-session IC 0.0746 with whole-date 95% interval [0.0060, 0.1448]; net return 35.5% versus SPY 23.2%; exceeded all 200 matched random controls. | Keep the rank fixed as a feature for a genuinely point-in-time multivariate study. Keep AlphaSearch04 dormant; do not trade or reopen AlphaSearch03's 2025 stage. |
 | HYP-003 | Low-volatility / lower-short-term-risk ranking | Research-only watchlist | Best mean 5-session IC 0.03308 and gross decile spread 0.553%; the effect was repeatedly rediscovered across economically equivalent formulas. | Do not reuse the same tournament. Revisit only as a single fixed hypothesis with genuinely new data plus point-in-time sector, size, beta, price, liquidity, and cost controls. |
 | HYP-004 | Low range plus weak recent winner composite | Research-only watchlist | Mean 5-session IC 0.02817; gross spread 0.536%; HAC 95% interval [0.234%, 0.838%], the strongest DSR among tournament representatives at 0.0812. | Secondary watchlist only. A future test must freeze the two legs separately, use new observations, and determine whether the effect is risk avoidance rather than alpha. |
 | HYP-005 | Fixed multi-horizon momentum rank | Research-only watchlist | 2024 net return 25.9%, maximum drawdown -15.4%, and zero-rate Sharpe 0.98. | Park it. It may become a separately motivated prospective hypothesis, but it cannot replace the primary or be tuned on exposed 2024–2026 outcomes. |
@@ -51,12 +47,14 @@ Updated: 2026-09-04
 
 | ID | Hypothesis | Status | Evidence | Permissible next action |
 |---|---|---|---|---|
+| HYP-002 | 15% volatility-scaled 12-minus-1 momentum | Rejected as tested | In 2024 it returned 16.4% at 10 bps and cut drawdown 43.4% to -10.8%, but retained only 47.3% of unscaled return, had lower Sharpe (1.05 versus 1.09), and still had worse drawdown than SPY (-8.4%). | Do not tune the target or lookback on 2024. Keep the prospective engine dormant unless genuinely new economic evidence justifies the cost of the 18-month observation. |
 | HYP-006 | Generic medium-horizon momentum formula search | Rejected as tested | Mean formula IC was -0.0070; the 0.0331 best result was actually the low-volatility family rather than an independent momentum expression. | Do not rerun this grammar, seed, budget, or date range. Canonical 12-minus-1 momentum is tracked separately under HYP-001. |
 | HYP-007 | Short-horizon price reversal | Rejected as tested | Family mean formula IC was -0.0155. The representative had IC 0.02008 and gross spread 0.343%. | Reject the current formulation. Retry only with a new event/liquidity mechanism, explicit costs, and genuinely new point-in-time data. |
 | HYP-008 | Relative-volume / price-volume participation | Rejected as tested | Family mean formula IC was -0.0033; best mean IC was 0.0191. The retained expression algebraically reduced to negative one-day return and contained no volume term. | Do not claim a relative-volume edge. Any retry must require a surviving volume term after symbolic simplification and must be a new numbered study. |
 | HYP-009 | 12-minus-1 momentum restricted above each stock's SMA200 | Rejected as tested | 2024 net return 32.9%, maximum drawdown -19.0%, and Sharpe 1.06. | Reject this exact SMA200 eligibility filter as the risk solution. Do not tune the moving-average window on 2024. |
 | HYP-010 | Six-minus-1 momentum | Rejected as tested | 2024 net return 16.9%, maximum drawdown -18.6%, and Sharpe 0.67. | Reject as the preferred horizon. Do not tune intermediate lookbacks on the exposed year. |
 | HYP-011 | 126-session breakout rank | Rejected as tested | 2024 net return 11.5%, maximum drawdown -7.8%, and Sharpe 0.92. | Reject as a return alpha. Preserve only as evidence that a separately frozen defensive-breakout objective may be different from an alpha objective. |
+| HYP-012 | Standalone market-index SMA200 long/cash timing | Rejected as tested | The rule returned 24.3% with -10.8% drawdown versus buy-and-hold's 40.9% and -17.0%; it retained 59.5% of return and ranked at only the 50th percentile of matched timing controls. | Do not tune the moving-average length or signal frequency on these dates. Reopen only on a new asset class or genuinely unexposed period. |
 
 These are not claims that the true population effect is mathematically zero.
 They mean the tested implementation supplied no decision-grade edge or failed
@@ -67,7 +65,6 @@ lookbacks, or thresholds would be outcome-driven research.
 
 | ID | Hypothesis | Status | Evidence | Permissible next action |
 |---|---|---|---|---|
-| HYP-012 | Standalone market-index SMA200 long/cash timing | Untested or blocked | None in AlphaSearch01–04. | Optional future fixed study with next-open timing, SPY buy-and-hold comparison, cash return assumption, costs, and a genuinely unexposed evaluation period. |
 | HYP-013 | Standalone RSI strategy | Untested or blocked | None. | Low priority. Require a specific economic mechanism, fixed RSI definition, holding horizon, costs, and new proof period before testing. |
 | HYP-014 | Emergence and sector-relative-strength namespaces | Untested or blocked | None from a valid tournament in this repository. | Potentially valuable only after feature semantics and as-of data are frozen. Keep separate from canonical price momentum. |
 | HYP-015 | Diversified futures / macro time-series trend | Untested or blocked | No local result. | High conceptual value but a different data project. Do not infer its validity from the stock-only results. |
@@ -75,13 +72,12 @@ lookbacks, or thresholds would be outcome-driven research.
 
 ## Recommended Research Order
 
-1. **Unblock AlphaSearch04 data quality.** Add point-in-time security type,
-   listing history, delisting/cash-merger returns, adjustment semantics, and
-   source-arrival timestamps.
-2. **Run prospective volatility-scaled momentum.** Preserve the unscaled
-   12-minus-1 portfolio and SPY as comparators; wait for at least 18 completed
-   monthly rebalances and both predeclared market states.
-3. **Only then consider one secondary fixed hypothesis.** The low-range/
+1. **Preserve 12-minus-1 momentum as a signal, not a finished strategy.** Both
+   tested risk overlays reduced drawdown but sacrificed too much return and did
+   not improve risk efficiency.
+2. **Do not tune the failed overlays on exposed 2022-2024 data.** Keep the
+   prospective engine dormant unless new evidence changes its expected value.
+3. **If funding one new equity study, use genuinely point-in-time features.** The low-range/
    weak-winner composite has the best statistical evidence among the rejected
    random-search representatives, but it needs a fresh sample and leg-by-leg
    falsification.
@@ -101,18 +97,18 @@ what is allowed next.
 - **Tested:** Month-end top-100 rank using months 2–12, next-session-open execution, equal weight, 5 bps per side, calendar-2024 validation.
 - **Evidence:** Mean 21-session IC 0.0746 with whole-date 95% interval [0.0060, 0.1448]; net return 35.5% versus SPY 23.2%; exceeded all 200 matched random controls.
 - **Why not promoted:** The exact portfolio failed readiness: maximum drawdown was -19.1% versus SPY -8.4%, and missing entry/exit slots were 1.083% versus the 1% ceiling.
-- **Next allowed action:** Keep the rank fixed and continue only through the prospective AlphaSearch04 risk-managed shadow study. Do not trade or reopen AlphaSearch03's 2025 stage.
+- **Next allowed action:** Keep the rank fixed as a feature for a genuinely point-in-time multivariate study. Keep AlphaSearch04 dormant; do not trade or reopen AlphaSearch03's 2025 stage.
 - **Evidence source:** `docs/alphasearch03_canonical_trend_report.md`
 
 ### HYP-002 — 15% volatility-scaled 12-minus-1 momentum
 
-- **Family / study:** Risk-managed trend / AlphaSearch04
-- **Status:** Priority next, implementation ready / outcome untested
-- **Tested:** The strict 63-return basket volatility calculation, cost-reserving no-leverage rebalance, missing-entry cash handling, missing-exit refusal, readiness guard, and append-only hash-chained signal/capital ledger pass synthetic tests. No prospective market outcome exists and the real ledger contains zero events.
-- **Evidence:** The plan directly targets AlphaSearch03's excessive 32.3% annualized volatility while preserving the successful rank signal.
-- **Why not promoted:** The 18.6-million-row audit passes only the session-calendar prerequisite. It remains blocked by missing point-in-time security type, listing history, delisting/cash-merger returns, adjustment semantics, and source-arrival timestamps; the newest price row is 2026-07-22.
-- **Next allowed action:** Satisfy the five data prerequisites, then start the immutable prospective shadow ledger at a future complete month-end. Require at least 18 rebalances.
-- **Evidence source:** `docs/alphasearch04_prospective_risk_managed_trend_plan.md`
+- **Family / study:** Risk-managed trend / AlphaStrategy01 / AlphaSearch04
+- **Status:** Rejected as tested
+- **Tested:** Retrospective 2022-2024 implementation diagnostic of the fixed 15% target, 63-session basket volatility, top-100 12-minus-1 rank, 10/25-bps costs, and all 200 matched scaled controls. The prospective ledger remains empty and 2025 stayed sealed.
+- **Evidence:** In 2024 it returned 16.4% at 10 bps and cut drawdown 43.4% to -10.8%, but retained only 47.3% of unscaled return, had lower Sharpe (1.05 versus 1.09), and still had worse drawdown than SPY (-8.4%).
+- **Why not promoted:** It failed return-retention, Sharpe-improvement, SPY-drawdown, and missing-price gates. The diagnostic used exposed history, so it is evidence against this exact overlay rather than independent proof of no effect.
+- **Next allowed action:** Do not tune the target or lookback on 2024. Keep the prospective engine dormant unless genuinely new economic evidence justifies the cost of the 18-month observation.
+- **Evidence source:** `artifacts/alphastrategy01/diagnostic/summary.json`
 
 ### HYP-003 — Low-volatility / lower-short-term-risk ranking
 
@@ -206,13 +202,13 @@ what is allowed next.
 
 ### HYP-012 — Standalone market-index SMA200 long/cash timing
 
-- **Family / study:** Time-series trend / Backlog
-- **Status:** Untested or blocked
-- **Tested:** Not tested as a standalone strategy in this repository. A stock-level SMA eligibility filter is not the same hypothesis.
-- **Evidence:** None in AlphaSearch01–04.
-- **Why not promoted:** No valid local conclusion exists.
-- **Next allowed action:** Optional future fixed study with next-open timing, SPY buy-and-hold comparison, cash return assumption, costs, and a genuinely unexposed evaluation period.
-- **Evidence source:** `docs/alphasearch03_canonical_trend_plan.md`
+- **Family / study:** Time-series trend / AlphaStrategy02
+- **Status:** Rejected as tested
+- **Tested:** Month-end SPY close above its trailing 200-session average, next-open long/cash execution, 10/25-bps costs, June 2022-December 2024, and 200 state-permutation controls.
+- **Evidence:** The rule returned 24.3% with -10.8% drawdown versus buy-and-hold's 40.9% and -17.0%; it retained 59.5% of return and ranked at only the 50th percentile of matched timing controls.
+- **Why not promoted:** It reduced drawdown but failed return retention, Sharpe improvement, and the matched-control gate. All 2024 signals were long, so that year supplied no defensive-state evidence.
+- **Next allowed action:** Do not tune the moving-average length or signal frequency on these dates. Reopen only on a new asset class or genuinely unexposed period.
+- **Evidence source:** `artifacts/alphastrategy02/diagnostic/summary.json`
 
 ### HYP-013 — Standalone RSI strategy
 

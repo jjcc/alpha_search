@@ -1,4 +1,4 @@
-"""Build the evidence-backed alpha hypothesis index and portable report."""
+"""Build the evidence-backed alpha hypothesis index report artifact."""
 from __future__ import annotations
 
 from collections import Counter
@@ -31,7 +31,7 @@ HYPOTHESES = [
         "what_was_tested": "Month-end top-100 rank using months 2–12, next-session-open execution, equal weight, 5 bps per side, calendar-2024 validation.",
         "evidence": "Mean 21-session IC 0.0746 with whole-date 95% interval [0.0060, 0.1448]; net return 35.5% versus SPY 23.2%; exceeded all 200 matched random controls.",
         "limitation_or_rejection": "The exact portfolio failed readiness: maximum drawdown was -19.1% versus SPY -8.4%, and missing entry/exit slots were 1.083% versus the 1% ceiling.",
-        "next_action": "Keep the rank fixed and continue only through the prospective AlphaSearch04 risk-managed shadow study. Do not trade or reopen AlphaSearch03's 2025 stage.",
+        "next_action": "Keep the rank fixed as a feature for a genuinely point-in-time multivariate study. Keep AlphaSearch04 dormant; do not trade or reopen AlphaSearch03's 2025 stage.",
         "value_rank": 1,
         "source": "docs/alphasearch03_canonical_trend_report.md",
     },
@@ -39,14 +39,14 @@ HYPOTHESES = [
         "id": "HYP-002",
         "hypothesis": "15% volatility-scaled 12-minus-1 momentum",
         "family": "Risk-managed trend",
-        "study": "AlphaSearch04",
-        "status": "priority_next_untested",
-        "what_was_tested": "The strict 63-return basket volatility calculation, cost-reserving no-leverage rebalance, missing-entry cash handling, missing-exit refusal, readiness guard, and append-only hash-chained signal/capital ledger pass synthetic tests. No prospective market outcome exists and the real ledger contains zero events.",
-        "evidence": "The plan directly targets AlphaSearch03's excessive 32.3% annualized volatility while preserving the successful rank signal.",
-        "limitation_or_rejection": "The 18.6-million-row audit passes only the session-calendar prerequisite. It remains blocked by missing point-in-time security type, listing history, delisting/cash-merger returns, adjustment semantics, and source-arrival timestamps; the newest price row is 2026-07-22.",
-        "next_action": "Satisfy the five data prerequisites, then start the immutable prospective shadow ledger at a future complete month-end. Require at least 18 rebalances.",
+        "study": "AlphaStrategy01 / AlphaSearch04",
+        "status": "rejected_as_tested",
+        "what_was_tested": "Retrospective 2022-2024 implementation diagnostic of the fixed 15% target, 63-session basket volatility, top-100 12-minus-1 rank, 10/25-bps costs, and all 200 matched scaled controls. The prospective ledger remains empty and 2025 stayed sealed.",
+        "evidence": "In 2024 it returned 16.4% at 10 bps and cut drawdown 43.4% to -10.8%, but retained only 47.3% of unscaled return, had lower Sharpe (1.05 versus 1.09), and still had worse drawdown than SPY (-8.4%).",
+        "limitation_or_rejection": "It failed return-retention, Sharpe-improvement, SPY-drawdown, and missing-price gates. The diagnostic used exposed history, so it is evidence against this exact overlay rather than independent proof of no effect.",
+        "next_action": "Do not tune the target or lookback on 2024. Keep the prospective engine dormant unless genuinely new economic evidence justifies the cost of the 18-month observation.",
         "value_rank": 2,
-        "source": "docs/alphasearch04_prospective_risk_managed_trend_plan.md",
+        "source": "artifacts/alphastrategy01/diagnostic/summary.json",
     },
     {
         "id": "HYP-003",
@@ -169,14 +169,14 @@ HYPOTHESES = [
         "id": "HYP-012",
         "hypothesis": "Standalone market-index SMA200 long/cash timing",
         "family": "Time-series trend",
-        "study": "Backlog",
-        "status": "untested_or_blocked",
-        "what_was_tested": "Not tested as a standalone strategy in this repository. A stock-level SMA eligibility filter is not the same hypothesis.",
-        "evidence": "None in AlphaSearch01–04.",
-        "limitation_or_rejection": "No valid local conclusion exists.",
-        "next_action": "Optional future fixed study with next-open timing, SPY buy-and-hold comparison, cash return assumption, costs, and a genuinely unexposed evaluation period.",
+        "study": "AlphaStrategy02",
+        "status": "rejected_as_tested",
+        "what_was_tested": "Month-end SPY close above its trailing 200-session average, next-open long/cash execution, 10/25-bps costs, June 2022-December 2024, and 200 state-permutation controls.",
+        "evidence": "The rule returned 24.3% with -10.8% drawdown versus buy-and-hold's 40.9% and -17.0%; it retained 59.5% of return and ranked at only the 50th percentile of matched timing controls.",
+        "limitation_or_rejection": "It reduced drawdown but failed return retention, Sharpe improvement, and the matched-control gate. All 2024 signals were long, so that year supplied no defensive-state evidence.",
+        "next_action": "Do not tune the moving-average length or signal frequency on these dates. Reopen only on a new asset class or genuinely unexposed period.",
         "value_rank": 12,
-        "source": "docs/alphasearch03_canonical_trend_plan.md",
+        "source": "artifacts/alphastrategy02/diagnostic/summary.json",
     },
     {
         "id": "HYP-013",
@@ -278,20 +278,17 @@ Updated: {GENERATED_AT[:10]}
 - **Continue one signal, not one finished strategy.** Canonical 12-minus-1
   momentum has the strongest evidence: positive IC, a positive whole-date
   interval, and performance above SPY and all matched controls. Its exact
-  portfolio failed drawdown and execution-quality gates, so continuation means
-  prospective risk management—not trading.
+  portfolio and both tested risk overlays failed complete strategy gates.
 - **Keep two random-search effects only as research watchlist items.** Low
   volatility and the low-range/weak-winner composite showed nontrivial raw
   structure, but failed multiple-testing defenses. Multi-horizon momentum is
   also parked because choosing it after viewing 2024 would be biased.
-- **Reject six implementations as tested.** The generic momentum grammar,
-  short reversal, relative-volume participation, stock-level SMA200 filter,
-  six-minus-1 momentum, and 126-session breakout did not establish the claimed
-  edge or solve the stated portfolio problem.
-- **Do not confuse untested with rejected.** RSI, market-index trend timing,
-  emergence/sector relative strength, diversified futures trend, and options/GEX
-  have no valid local test. Options/GEX and several point-in-time features are
-  data-blocked.
+- **Reject eight implementations as tested.** The 15% volatility overlay and
+  standalone SPY/SMA200 timing now join the six earlier implementations that
+  did not establish their claimed edge or solve the stated portfolio problem.
+- **Do not confuse untested with rejected.** RSI, emergence/sector relative
+  strength, diversified futures trend, and options/GEX have no valid local
+  test. Options/GEX and several point-in-time features are data-blocked.
 
 ## Status Definitions
 
@@ -333,13 +330,12 @@ lookbacks, or thresholds would be outcome-driven research.
 
 ## Recommended Research Order
 
-1. **Unblock AlphaSearch04 data quality.** Add point-in-time security type,
-   listing history, delisting/cash-merger returns, adjustment semantics, and
-   source-arrival timestamps.
-2. **Run prospective volatility-scaled momentum.** Preserve the unscaled
-   12-minus-1 portfolio and SPY as comparators; wait for at least 18 completed
-   monthly rebalances and both predeclared market states.
-3. **Only then consider one secondary fixed hypothesis.** The low-range/
+1. **Preserve 12-minus-1 momentum as a signal, not a finished strategy.** Both
+   tested risk overlays reduced drawdown but sacrificed too much return and did
+   not improve risk efficiency.
+2. **Do not tune the failed overlays on exposed 2022-2024 data.** Keep the
+   prospective engine dormant unless new evidence changes its expected value.
+3. **If funding one new equity study, use genuinely point-in-time features.** The low-range/
    weak-winner composite has the best statistical evidence among the rejected
    random-search representatives, but it needs a fresh sample and leg-by-leg
    falsification.
@@ -381,7 +377,7 @@ test before deployment discussion. No live trading is authorized.
             "status": STATUS_LABELS[key],
             "hypothesis_count": counts.get(key, 0),
             "meaning": {
-                "continue_signal_only": "Positive evidence; new risk-focused study allowed",
+                "continue_signal_only": "Positive evidence; new point-in-time feature study allowed",
                 "priority_next_untested": "Frozen next protocol; no outcome yet",
                 "research_only": "Interesting but not promotion-grade",
                 "rejected_as_tested": "Do not repeat or promote unchanged",
@@ -405,7 +401,7 @@ test before deployment discussion. No live trading is authorized.
         for item in HYPOTHESES
     ]
     source_path = "artifacts/hypothesis_index/hypothesis_index.json"
-    source = _source("hypothesis_registry", "Loads the reviewed hypothesis registry compiled from AlphaSearch01–04 plans, reports, and machine decisions.", source_path)
+    source = _source("hypothesis_registry", "Loads the reviewed hypothesis registry compiled from AlphaSearch01–04 and AlphaStrategy01–02 plans, reports, and machine decisions.", source_path)
     artifact = {
         "surface": "report",
         "manifest": {
@@ -458,14 +454,14 @@ test before deployment discussion. No live trading is authorized.
             "sources": [{"id": "hypothesis_registry", "label": "Reviewed AlphaSearch hypothesis registry", "path": source_path}],
             "blocks": [
                 {"id": "title", "type": "markdown", "body": "# Alpha Hypothesis Index"},
-                {"id": "executive_summary", "type": "markdown", "sourceId": "hypothesis_registry", "body": "## Executive Summary\n\n- **Continue canonical 12–1 momentum only as a signal.** It has positive IC and control evidence, but its tested portfolio failed drawdown and missing-price gates.\n- **AlphaSearch04 is the priority next study, not an established edge.** Its frozen volatility-scaling engine and immutable ledger are implemented, while prospective observation remains blocked by five data prerequisites.\n- **Six implementations are rejected as tested.** Repeating them unchanged would spend research budget on exposed or statistically failed ideas.\n- **Five named directions remain untested or data-blocked.** They should not be described as either successful or failed."},
+                {"id": "executive_summary", "type": "markdown", "sourceId": "hypothesis_registry", "body": "## Executive Summary\n\n- **Continue canonical 12–1 momentum only as a signal.** It has positive IC and control evidence, but the original portfolio and both tested risk overlays failed complete strategy gates.\n- **The 15% volatility overlay is rejected as tested.** It cut drawdown materially but retained only 47.3% of 2024 unscaled return and did not improve Sharpe.\n- **Standalone monthly SPY/SMA200 timing is also rejected as tested.** It reduced drawdown but retained only 59.5% of buy-and-hold return and ranked at the 50th percentile of timing controls.\n- **Eight implementations are now rejected as tested; four directions remain untested or data-blocked.**"},
                 {"id": "classification", "type": "markdown", "body": "## Current research portfolio\n\nThe registry separates evidence from action. A positive raw IC can remain research-only after multiple-testing failure; a profitable portfolio can still fail risk gates; and an untested namespace has no empirical status."},
                 {"id": "status_chart_block", "type": "chart", "chartId": "status_chart"},
-                {"id": "priority_intro", "type": "markdown", "body": "## What has value to continue\n\nThe first priority is to preserve the successful 12–1 rank while solving data and portfolio-risk defects prospectively. Low-volatility, volatility/range, and multi-horizon results are watchlist material only, not parallel optimization targets."},
+                {"id": "priority_intro", "type": "markdown", "body": "## What has value to continue\n\nPreserve the successful 12–1 rank as predictive evidence, not a finished portfolio. The failed overlays should not be tuned on the same dates. Low-volatility, volatility/range, and multi-horizon results remain watchlist material only."},
                 {"id": "priority_table_block", "type": "table", "tableId": "priority_table"},
                 {"id": "rejected_intro", "type": "markdown", "body": "## What is closed as tested\n\nThese implementations did not establish their claimed edge or did not solve the stated problem. They may be reopened only with a materially different mechanism, target, or point-in-time dataset—not a new seed or tuned lookback."},
                 {"id": "rejected_table_block", "type": "table", "tableId": "rejected_table"},
-                {"id": "next_steps", "type": "markdown", "body": "## Recommended next steps\n\n1. Add the five missing AlphaSearch04 data prerequisites and a current complete monthly delivery.\n2. Admit the first future complete month-end only after readiness passes; do not backfill missed months.\n3. Wait for at least 18 genuinely new monthly rebalances and both frozen market states.\n4. Defer new formula breadth; if a secondary study is funded, test the volatility/range mechanism as one fixed hypothesis with new data."},
+                {"id": "next_steps", "type": "markdown", "body": "## Recommended next steps\n\n1. Stop tuning the 15% volatility and SPY/SMA200 overlays on exposed dates.\n2. Preserve 12–1 momentum as a feature for a future point-in-time multivariate ranker, not as a standalone strategy claim.\n3. Build the next evidence period or genuinely new feature layer before further equity search.\n4. Keep diversified futures trend as the strongest conceptually different trend direction when its data become available."},
                 {"id": "questions", "type": "markdown", "body": "## Further questions\n\n- Can listing and delisting histories be sourced point-in-time from the existing data provider?\n- Should the next data expansion prioritize security-master quality or a separate diversified-futures trend panel?\n- What prospective observation duration is acceptable if the required below-SMA200 market state is slow to occur?"},
                 {"id": "caveats", "type": "markdown", "body": "## Caveats and assumptions\n\n‘Rejected as tested’ means no decision-grade edge was established under the frozen implementation; it does not prove the true effect is exactly zero. ‘Research-only’ cannot be promoted. ‘Untested’ cannot be inferred from adjacent strategies. All results remain offline and shadow-only, with no live trading authorization."},
             ],
@@ -476,7 +472,15 @@ test before deployment discussion. No live trading is authorized.
             "status": "ready",
             "datasets": {
                 "status_counts": status_rows,
-                "priority_hypotheses": [row for row in index_rows if row["value_rank"] <= 5],
+                "priority_hypotheses": [
+                    row
+                    for row in index_rows
+                    if row["status"]
+                    in {
+                        STATUS_LABELS["continue_signal_only"],
+                        STATUS_LABELS["research_only"],
+                    }
+                ][:5],
                 "rejected_hypotheses": [row for row in index_rows if row["status"] == STATUS_LABELS["rejected_as_tested"]],
             },
         },
@@ -485,10 +489,11 @@ test before deployment discussion. No live trading is authorized.
     (OUT / "artifact.json").write_text(json.dumps(artifact, indent=2, ensure_ascii=False))
     (OUT / "source_notes.md").write_text(
         "# Hypothesis index source notes\n\n"
-        "The registry was compiled from the AlphaSearch01–04 frozen plans, final reports, "
+        "The registry was compiled from the AlphaSearch01–04 and AlphaStrategy01–02 "
+        "frozen plans, final reports, "
         "and machine decisions. The status chart counts the five mutually exclusive "
         "dispositions. Tables retain evidence source paths for audit. The full detailed "
-        "record is in `docs/HYPOTHESIS_INDEX.md`; the HTML surface is a stakeholder summary.\n"
+        "record is in `docs/HYPOTHESIS_INDEX.md`; `artifact.json` is the bounded visual report.\n"
     )
 
 

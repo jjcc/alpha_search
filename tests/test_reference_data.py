@@ -4,6 +4,7 @@ import polars as pl
 
 from alpha_research.reference_data import (
     validate_corporate_actions,
+    validate_prospective_security_snapshot,
     validate_security_master,
 )
 
@@ -66,3 +67,24 @@ def test_terminal_action_without_consideration_fails():
     result = validate_corporate_actions(frame, authoritative_metadata=_authoritative("actions"))
     assert not result.ready
     assert "terminal_actions_without_valuation_fields" in result.failures
+
+
+def test_prospective_snapshot_passes_without_claiming_historical_intervals():
+    now = datetime(2026, 9, 4, tzinfo=timezone.utc)
+    frame = pl.DataFrame({
+        "permanent_security_id": ["FIGI1"], "ticker": ["ABC"], "security_type": ["CS"],
+        "primary_exchange": ["XNAS"], "active": [True], "observed_at": [now],
+        "is_us_common_stock": [True], "inclusion_flag": [True], "source_id": ["eroya"],
+        "source_record_id": ["FIGI1"],
+    })
+    metadata = {
+        "snapshot_complete_for_source_query": True,
+        "permanent_id_semantics_documented": True,
+        "security_type_authoritative_at_observation": True,
+        "exchange_authoritative_at_observation": True,
+        "availability_time_authoritative": True,
+        "historical_intervals_authoritative": False,
+    }
+    result = validate_prospective_security_snapshot(frame, authoritative_metadata=metadata)
+    assert result.ready
+    assert result.metrics["admitted_rows"] == 1

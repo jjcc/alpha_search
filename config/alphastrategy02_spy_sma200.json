@@ -1,0 +1,24 @@
+{
+  "study_id": "AlphaStrategy02",
+  "frozen_at": "2026-09-04T13:20:00-04:00",
+  "purpose": "standalone retrospective market-trend strategy diagnostic",
+  "source_artifact": "artifacts/alphasearch03/stage_one",
+  "source_end": "2024-12-31",
+  "sealed_dates_excluded": ["2025-01-01", "2025-12-31"],
+  "ticker": "SPY",
+  "signal_frequency": "global_month_end",
+  "sma_sessions": 200,
+  "base_one_way_cost_bps": 10.0,
+  "stress_one_way_cost_bps": 25.0,
+  "control_count": 200,
+  "control_seed": 20263905,
+  "minimum_signals_per_state": 3,
+  "diagnostic_gates": {
+    "minimum_net_return": 0.0,
+    "minimum_stress_net_return": 0.0,
+    "minimum_return_retention_fraction": 0.70,
+    "minimum_drawdown_reduction_fraction": 0.20,
+    "require_sharpe_above_buy_hold": true,
+    "minimum_control_percentile": 0.95
+  }
+}

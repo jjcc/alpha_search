@@ -13,8 +13,10 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import json
+import time
 
 import polars as pl
 
@@ -70,6 +72,14 @@ class CapturedResponse:
 Transport = Callable[[str, Mapping[str, str]], tuple[int, Mapping[str, str], bytes]]
 
 
+class EroyaRequestError(RuntimeError):
+    def __init__(self, status: int, receipt: Mapping[str, Any], payload: Mapping[str, Any]):
+        super().__init__(f"Eroya returned HTTP {status} for {receipt['request_url']}")
+        self.status = status
+        self.receipt = receipt
+        self.payload = payload
+
+
 class EroyaClient:
     """Small dependency-free client whose transport can be replaced in tests."""
 
@@ -80,6 +90,7 @@ class EroyaClient:
         base_url: str = DEFAULT_BASE_URL,
         transport: Transport | None = None,
         clock: Callable[[], datetime] = _utc_now,
+        request_interval_seconds: float = 0.0,
     ) -> None:
         if not api_key:
             raise ValueError("an Eroya API key is required")
@@ -87,13 +98,33 @@ class EroyaClient:
         self.base_url = base_url.rstrip("/") + "/"
         self._transport = transport or self._urlopen_transport
         self._clock = clock
+        self._request_interval_seconds = request_interval_seconds
+        self._last_request_monotonic: float | None = None
+
+    def _pace(self) -> None:
+        if self._request_interval_seconds <= 0:
+            return
+        now = time.monotonic()
+        if self._last_request_monotonic is not None:
+            remaining = self._request_interval_seconds - (now - self._last_request_monotonic)
+            if remaining > 0:
+                time.sleep(remaining)
+        self._last_request_monotonic = time.monotonic()
 
     def _urlopen_transport(
         self, url: str, headers: Mapping[str, str]
     ) -> tuple[int, Mapping[str, str], bytes]:
         request = Request(url, headers=dict(headers))
-        with urlopen(request, timeout=60) as response:  # noqa: S310 - fixed/validated host
-            return response.status, dict(response.headers.items()), response.read()
+        for attempt in range(4):
+            try:
+                with urlopen(request, timeout=60) as response:  # noqa: S310 - fixed/validated host
+                    return response.status, dict(response.headers.items()), response.read()
+            except HTTPError as error:
+                body = error.read()
+                if error.code not in {500, 502, 503, 504} or attempt == 3:
+                    return error.code, dict(error.headers.items()), body
+                time.sleep(2**attempt)
+        raise AssertionError("unreachable retry state")
 
     def get(self, path: str, params: Mapping[str, Any] | None = None) -> CapturedResponse:
         base_host = urlparse(self.base_url).netloc
@@ -102,6 +133,7 @@ class EroyaClient:
             raise ValueError("refusing a request outside the configured Eroya host")
         encoded = urlencode({k: v for k, v in (params or {}).items() if v is not None})
         url = f"{target}?{encoded}" if encoded else target
+        self._pace()
         requested_at = self._clock()
         status, response_headers, body = self._transport(
             url,
@@ -112,7 +144,10 @@ class EroyaClient:
             },
         )
         received_at = self._clock()
-        payload = json.loads(body)
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError:
+            payload = {"raw_error": body.decode("utf-8", errors="replace")[:1000]}
         request_id = next(
             (v for k, v in response_headers.items() if k.lower() in {"x-request-id", "request-id"}),
             None,
@@ -128,7 +163,7 @@ class EroyaClient:
             "body_bytes": len(body),
         }
         if status != 200:
-            raise RuntimeError(f"Eroya returned HTTP {status} for {redact_url(url)}")
+            raise EroyaRequestError(status, receipt, payload)
         if not isinstance(payload, dict):
             raise ValueError("Eroya JSON response must be an object")
         return CapturedResponse(payload, receipt)
@@ -139,6 +174,16 @@ class EroyaClient:
         """Follow provider-style ``next_url`` pagination on the same host."""
         records: list[Mapping[str, Any]] = []
         receipts: list[Mapping[str, Any]] = []
+        for captured in self.iter_pages(path, params):
+            page = captured.payload.get("results", captured.payload.get("data", []))
+            records.extend(page)
+            receipts.append(captured.receipt)
+        return records, receipts
+
+    def iter_pages(
+        self, path: str, params: Mapping[str, Any] | None = None
+    ):
+        """Yield source pages so callers can checkpoint every response."""
         next_path: str | None = path
         next_params = params
         seen: set[str] = set()
@@ -151,15 +196,13 @@ class EroyaClient:
             page = captured.payload.get("results", captured.payload.get("data", []))
             if not isinstance(page, list) or not all(isinstance(row, dict) for row in page):
                 raise ValueError("Eroya page has no object-list results/data field")
-            records.extend(page)
-            receipts.append(captured.receipt)
+            yield captured
             candidate = captured.payload.get("next_url")
             if candidate:
                 next_path = normalize_pagination_target(str(candidate), self.base_url)
                 next_params = None
             else:
                 next_path = None
-        return records, receipts
 
 
 def normalize_ticker_snapshot(

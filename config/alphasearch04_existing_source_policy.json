@@ -15,6 +15,7 @@
   "corporate_actions": {
     "catalog_claims": ["stock_splits", "dividends", "ticker_events"],
     "routes_in_openapi_1_7_0": false,
+    "routes_live_verified_at": "2026-09-04T12:56:51.727411+00:00",
     "use_only_after_live_capability_receipt": true,
     "unsupported_as_complete_terminal_valuation": true
   },
@@ -34,7 +35,9 @@
   },
   "activation_gate": {
     "complete_reference_snapshot": true,
-    "stable_id_coverage_active_us_common_stocks": 1.0,
+    "stable_id_coverage_among_admitted_rows": 1.0,
+    "missing_stable_id_rows_excluded": true,
+    "minimum_admitted_candidates": 500,
     "duplicate_stable_ids": 0,
     "fresh_complete_price_delivery": true,
     "adjustment_reconciliation_passed": true,

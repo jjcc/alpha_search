@@ -51,6 +51,19 @@ CORPORATE_ACTION_REQUIRED_COLUMNS = (
     "source_record_id",
 )
 
+PROSPECTIVE_SECURITY_SNAPSHOT_REQUIRED_COLUMNS = (
+    "permanent_security_id",
+    "ticker",
+    "security_type",
+    "primary_exchange",
+    "active",
+    "observed_at",
+    "is_us_common_stock",
+    "inclusion_flag",
+    "source_id",
+    "source_record_id",
+)
+
 ALLOWED_ACTION_TYPES = {
     "delisting",
     "cash_merger",
@@ -194,4 +207,46 @@ def validate_corporate_actions(
             failures.append("invalid_action_types")
         if unevaluable_terminal:
             failures.append("terminal_actions_without_valuation_fields")
+    return ValidationResult(not missing and not failures, missing, tuple(failures), metrics)
+
+
+def validate_prospective_security_snapshot(
+    frame: pl.DataFrame, *, authoritative_metadata: Mapping[str, bool]
+) -> ValidationResult:
+    """Validate a current decision-time universe without claiming history."""
+    missing = _missing(frame, PROSPECTIVE_SECURITY_SNAPSHOT_REQUIRED_COLUMNS)
+    failures: list[str] = []
+    metrics: dict[str, Any] = {"rows": frame.height}
+    for flag in (
+        "snapshot_complete_for_source_query",
+        "permanent_id_semantics_documented",
+        "security_type_authoritative_at_observation",
+        "exchange_authoritative_at_observation",
+        "availability_time_authoritative",
+    ):
+        if not authoritative_metadata.get(flag, False):
+            failures.append(f"metadata:{flag}")
+    if not missing:
+        admitted = frame.filter(pl.col("inclusion_flag"))
+        metrics.update(
+            admitted_rows=admitted.height,
+            null_permanent_ids=admitted["permanent_security_id"].null_count(),
+            null_exchanges=admitted["primary_exchange"].null_count(),
+            duplicate_permanent_ids=admitted["permanent_security_id"].is_duplicated().sum(),
+            duplicate_tickers=admitted["ticker"].is_duplicated().sum(),
+            non_common_or_inactive=admitted.filter(
+                ~pl.col("active") | ~pl.col("is_us_common_stock")
+            ).height,
+        )
+        if admitted.is_empty():
+            failures.append("empty_admitted_snapshot")
+        for metric in (
+            "null_permanent_ids",
+            "null_exchanges",
+            "duplicate_permanent_ids",
+            "duplicate_tickers",
+            "non_common_or_inactive",
+        ):
+            if metrics[metric]:
+                failures.append(metric)
     return ValidationResult(not missing and not failures, missing, tuple(failures), metrics)
