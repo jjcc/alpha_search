@@ -58,11 +58,12 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _daily_frame_from_result(res: Mapping[str, Any]) -> pl.DataFrame:
+def _daily_frame_from_result(res: Mapping[str, Any], sessions: list[Any]) -> pl.DataFrame:
     dates = list(res["daily_dates"])
     n = len(dates)
+    session_map = {d: i for i, d in enumerate(sessions)}
     return pl.DataFrame({
-        "session_index": np.arange(n, dtype=np.int32) + int(res.get("_start_session", 0)),
+        "session_index": np.asarray([session_map.get(d, i) for i, d in enumerate(dates)], dtype=np.int32),
         "trade_date": dates,
         "cash": np.asarray(res["daily_cash"], dtype=np.float64),
         "receivables": np.asarray(res["daily_receivables"], dtype=np.float64),
@@ -339,7 +340,7 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
                 spyres = stage_a["_spy_results"][(policy, label)]
                 frames = []
                 for kind, res in (("primary", pres), ("spy", spyres)):
-                    daily = _daily_frame_from_result(res)
+                    daily = _daily_frame_from_result(res, sessions)
                     daily = daily.with_columns(
                         pl.lit(policy).alias("unresolved_policy"),
                         pl.lit(label).alias("cost_label"),
@@ -481,6 +482,18 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
                         "missing_exits": int(led["missing_exits"].sum()) if led.height else 0,
                         "position_slots": int(led["position_slots"].sum()) if led.height else 0,
                     }
+                our_exc = None
+                periods_file = stage_a_dir / "primary_periods_carry_10bp.parquet"
+                if periods_file.exists():
+                    ours_periods = pl.read_parquet(periods_file).filter(pl.col("signal_date").is_in(common_dates))
+                    our_exc = {
+                        "dates": ours_periods.height,
+                        "missing_entries": int(ours_periods["missing_entries"].sum()) if ours_periods.height else 0,
+                        "locked_holding_slots": int(ours_periods["locked_holdings"].sum()) if ours_periods.height else 0,
+                        "partial_fills": int(ours_periods["partial_fills"].sum()) if ours_periods.height else 0,
+                        "skipped_fills": int(ours_periods["skipped_fills"].sum()) if ours_periods.height else 0,
+                        "position_slots": int(ours_periods["selected_count"].sum()) if ours_periods.height else 0,
+                    }
                 legacy_comparison = {
                     "available": True, "source_path": str(legacy_path),
                     "common_signal_dates": len(common_dates),
@@ -488,6 +501,7 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
                     "exact_set_match_dates": int(sum(1 for r in overlap_rows if r["exact_set_match"])),
                     "rows": overlap_rows,
                     "legacy_exception_summary": legacy_exc,
+                    "our_common_period_exception_summary": our_exc,
                     "note": "Legacy AlphaSearch03 used a different adjusted source/universe, membership-only turnover cost, and missing-open fallback; differences are labeled, never tuned to reproduce a headline.",
                 }
             except Exception as exc:

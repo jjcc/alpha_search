@@ -87,3 +87,26 @@ defines the highest-value future ML direction without fitting on exposed data.
 The [hypothesis index](docs/HYPOTHESIS_INDEX.md) is the authoritative registry
 of valuable, rejected, untested, and data-blocked research directions; its
 bounded visual artifact is under `artifacts/hypothesis_index/artifact.json`.
+
+## AlphaSearch05 offline study
+
+AlphaSearch05 implements the frozen monthly 12−1 momentum assignment in
+[AS05_PLAN.md](docs/plan_design/AS05_PLAN.md). The one-command offline runner
+validates Eroya daily bars, dated identities, splits, dividends and SPY;
+freezes a manifest; runs synthetic accounting fixtures; evaluates Stage A
+(0/5/10/25 bp and both unresolved-value assumptions); independently reconciles
+the ledger and raw SPY; recomputes first/middle/last raw ranks; and writes the
+decision report. Stage B is run only if the frozen Stage A screen passes.
+Large run artifacts are written through the `output` symlink to NAS storage
+(`output/as05/<run_id>/`); the compact report is written to
+[docs/report_audit_review/AS05_REPORT.md](docs/report_audit_review/AS05_REPORT.md).
+
+```bash
+.venv/bin/python -m experiments.as05.runner \
+  --config config/as05_primary_momentum_v1.json \
+  --run-id as05_v1_20261216
+```
+
+The runner refuses to overwrite an existing run directory and resumes only
+identical completed stages; failed attempts and changed fingerprints are
+appended to `attempts.jsonl`.

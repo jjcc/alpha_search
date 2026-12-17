@@ -1,12 +1,12 @@
 # AlphaSearch05: Monthly Momentum After Turnover Costs and Risk
 
 Decision: **ARCHIVE_EARLY**  
-Generated: 2026-12-17T01:07:54.186846+00:00  
-Run: `as05_dev_01` · Config: `/home/jchen/workspaces/alpha_search/config/as05_primary_momentum_v1.json`
+Generated: 2026-12-17T01:13:28.264389+00:00  
+Run: `as05_v1_20261216` · Config: `/home/jchen/workspaces/alpha_search/config/as05_primary_momentum_v1.json`
 
 ## Decision and first screen
 
-frozen Stage A early-rejection rule triggered under both unresolved-value assumptions
+Frozen Stage A early-rejection rule triggered under both unresolved-value assumptions
 
 The frozen Stage A early-rejection rule triggered under both unresolved-value assumptions. Stage B was not run; no nomination or live action is authorized.
 
@@ -37,6 +37,13 @@ Elapsed-day CAGR uses actual elapsed days / 365.25. Drawdown includes initial ca
 
 Frozen early-rejection rule: net CAGR ≤ 0, or G < −2 pp, or G ≤ 0 with D ≥ 0. Nomination requires G ≥ +2 pp and G ≥ 0.5 × max(D, 0), plus the Stage B conditions.
 
+### First-screen decision details
+
+- **Period:** 2021-01-04 through 2026-12-14; 5 full calendar years; partial years [2026].
+- **Failed gates:** carry policy archive flags {'net_cagr_le_zero': False, 'G_lt_minus_two': True, 'G_le_zero_and_D_ge_zero': True}; zero-recovery policy archive flags {'net_cagr_le_zero': True, 'G_lt_minus_two': True, 'G_le_zero_and_D_ge_zero': True}. Stage B gates apply only if Stage A passes.
+- **Largest uncertainty:** confirmed merger/delisting consideration is unavailable; unresolved positions differ by $71,106.06 in ending NAV between carry and zero recovery (+10.18 pp CAGR), yet both unresolved-value assumptions produce the same Stage A classification.
+- **Reusable discovery:** the earlier single-year momentum evidence did not persist across this continuous multi-year top-100 12-1 implementation after actual traded-notional costs, turnover and drawdown; the funded base should be judged on net wealth against SPY, not on prediction evidence alone.
+
 ### Gross, net and stress outcomes (same continuous account)
 
 | Policy | Cost | Primary ending NAV | SPY ending NAV | Primary CAGR | SPY CAGR | Gap (pp) | Primary max DD | SPY max DD |
@@ -61,6 +68,17 @@ Frozen early-rejection rule: net CAGR ≤ 0, or G < −2 pp, or G ≤ 0 with D �
 | 2025 | 11.84% | 16.85% | -5.02 pp | no | 7.76% | 16.85% |
 | 2026 | 3.50% | 2.85% | +0.65 pp | yes | -4.01% | 2.85% |
 
+### 2024 slice (continuous account; prior closing NAV as base)
+
+| Cost / policy | Primary 2024 return | SPY 2024 return | Primary 2024 max DD | SPY 2024 max DD |
+|---|---:|---:|---:|---:|
+| 5bp_bridge / carry | 14.89% | 23.85% | -9.59% | -8.09% |
+| 5bp_bridge / zero | 3.77% | 23.85% | -12.23% | -8.09% |
+| 10bp / carry | 14.60% | 23.85% | -9.61% | -8.09% |
+| 10bp / zero | 3.50% | 23.85% | -12.34% | -8.09% |
+
+The old AlphaSearch03 headline (35.5% vs 23.2% at 5 bp) used a different adjusted source, broader ticker universe, membership-only turnover cost, and a different missing-open fallback. The new 5 bp bridge run is a separate continuous-account measurement and is not tuned to reproduce that headline. The legacy membership comparison, when archived selections are present, is recorded in `legacy_as03_comparison.json`.
+
 ## Stage B robustness — skipped
 
 Stage B was not run because Stage A did not pass the frozen early-rejection screen. Control portfolios, diagnostics, delayed purchases and block-bootstrap intervals are deliberately absent rather than invented.
@@ -68,8 +86,10 @@ Stage B was not run because Stage A did not pass the frozen early-rejection scre
 ## Attribution and risk observations
 
 - **carry**: peak single-issuer weight 3.77%, mean top-issuer weight 1.59%.
+  Ending unresolved positions: 60; peak unresolved carry value $75,115.05 on 2026-09-03; oldest unresolved age 1475 sessions; ending carry value $72,408.62.
   Top five contributors (net PnL including costs/dividends): KOD ($4,360.90), BE ($4,254.40), CVNA ($4,122.47), APP ($3,768.28), HIMS ($3,578.81).
 - **zero**: peak single-issuer weight 3.77%, mean top-issuer weight 1.55%.
+  Ending unresolved positions: 60; zero policy values them at $0; their last valid marks sum $54,186.39; peak unresolved policy value $2,468.56 on 2026-06-24; oldest unresolved age 1475 sessions.
   Top five contributors (net PnL including costs/dividends): CVNA ($2,813.19), SMCI ($2,648.15), BE ($2,483.87), KOD ($2,478.93), APP ($2,409.77).
 
 - Costs and turnover: primary 10 bp paid $4,587.02 in costs over 6155 fills; gross traded notional was $4,587,016.21 and dividends accrued $3,439.49 (carry).
@@ -88,22 +108,23 @@ Stage B was not run because Stage A did not pass the frozen early-rejection scre
 ## Verification
 
 - Overall verification passed: **True**
-- Independent ledger replay (primary carry/zero) and raw SPY reconstruction: max NAV difference 0.00000000 (tolerance $0.01); ledger checks passed: True; SPY checks passed: True.
+- Independent ledger replay (primary carry/zero) and raw SPY reconstruction: max NAV difference 1.746e-10 (tolerance $0.01); ledger checks passed: True; SPY checks passed: True.
 - Independent raw-source rank recomputation (first/middle/last signal dates): passed **True**.
 - Synthetic accounting fixtures: 9/9 passed.
+- Legacy AS03 membership comparison on 30 common signal dates: mean overlap fraction of our names 82.97%, exact set matches 0; legacy exceptions {'dates': 29, 'missing_entries': 3, 'missing_exits': 36, 'position_slots': 2900}. Differences are expected from source/universe/fee/fallback changes and are not tuned.
 
 ## Reproducibility
 
 One offline command (from the project root; output is stored through the `output/` symlink to NAS):
 
 ```bash
-.venv/bin/python -m experiments.as05.runner --config config/as05_primary_momentum_v1.json --run-id as05_dev_01 --output-root output/as05_dev
+.venv/bin/python -m experiments.as05.runner --config config/as05_primary_momentum_v1.json --run-id as05_v1_20261216
 ```
 
-- Run directory: `/mnt/nas_nfs/dev/s104/alpha_search/output/as05_dev/as05_dev_01`
-- Config hash: `5ecaac901e402d8e70aae92bd98849613dcf33220a5693d08e81dc03fb71cd02`
+- Run directory: `/mnt/nas_nfs/dev/s104/alpha_search/output/as05/as05_v1_20261216`
+- Config hash: `aa49830a65605e7edd19570c53aab5a880922748c28ce334718ae05b79a3e2b7`
 - Input manifest hash: `7fa1ae5c42f6c0ecec62295f950db498e6edff8d6525bed87b9cb5feec25e529`
-- Implementation hash: `61b112af3290222d788b5d947fcb469a09e6f70ad438d982e4ba83a4007c1307`
-- Wall time: 58.42 s; peak memory: 4838.7 MB
+- Implementation hash: `46ca2426fcf20ea7f4b3c9528bc48782fb6a1d1c48b29f9c73a431eb81621bb6`
+- Wall time: 59.03 s; peak memory: 4842.8 MB
 
 Preserve this report, the frozen manifest, validation records, ledger and verification outputs. No live changes, optimization, or automatic follow-up are authorized.

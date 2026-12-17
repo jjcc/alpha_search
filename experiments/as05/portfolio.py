@@ -786,6 +786,8 @@ def simulate_portfolio(
                 locked_value_after += value
             invested_before += value
 
+        if -1e-8 < cash < 0.0:
+            cash = 0.0
         # Recompute unresolved carry for the same policy-consistent missing set on terminal zero marks.
         nav_pre_liquidation = cash + receivable_total + market_value_after
         if t == end_session:
@@ -818,6 +820,8 @@ def simulate_portfolio(
                     unresolved_carry_value += qty * float(last_mark.get(a, 0.0))
                 if a in frozen_assets:
                     locked_value_after += value
+            if -1e-8 < cash < 0.0:
+                cash = 0.0
             nav = cash + receivable_total + market_value_after
         else:
             nav = nav_pre_liquidation
@@ -1050,6 +1054,8 @@ def simulate_benchmark(
                 fee = record_fill(t, "close", "sell", shares, price, "benchmark_liquidation")
                 cash += notional - fee
                 shares = 0.0
+            if -1e-8 < cash < 0.0:
+                cash = 0.0
             mark_value = shares * mark
             nav = cash + receivable_total + mark_value
         else:

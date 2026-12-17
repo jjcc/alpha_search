@@ -119,6 +119,21 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     lines.append("Frozen early-rejection rule: net CAGR ≤ 0, or G < −2 pp, or G ≤ 0 with D ≥ 0. "
                  "Nomination requires G ≥ +2 pp and G ≥ 0.5 × max(D, 0), plus the Stage B conditions.")
     lines.append("")
+    lines.append("### First-screen decision details")
+    lines.append("")
+    period_text = f"{carry_p.get('start_date')} through {carry_p.get('end_date')}"
+    lines.append(f"- **Period:** {period_text}; {carry_cls.get('full_calendar_years')} full calendar years; partial years {carry_cls.get('partial_years') or 'none'}.")
+    lines.append(f"- **Failed gates:** carry policy archive flags {carry_cls.get('archive_flags')}; zero-recovery policy archive flags {zero_cls.get('archive_flags')}. Stage B gates apply only if Stage A passes.")
+    unresolved_gap = float(carry_p.get("ending_nav", 0.0)) - float(zero_p.get("ending_nav", 0.0))
+    cagr_gap_unresolved = (float(carry_p.get("cagr", 0.0)) - float(zero_p.get("cagr", 0.0))) * 100.0
+    lines.append(f"- **Largest uncertainty:** confirmed merger/delisting consideration is unavailable; unresolved positions differ by {_money(unresolved_gap)} in ending NAV between carry and zero recovery ({_pts(cagr_gap_unresolved)} CAGR), yet both unresolved-value assumptions produce the same Stage A classification.")
+    discovery = (
+        "the earlier single-year momentum evidence did not persist across this continuous multi-year "
+        "top-100 12-1 implementation after actual traded-notional costs, turnover and drawdown; "
+        "the funded base should be judged on net wealth against SPY, not on prediction evidence alone."
+    )
+    lines.append(f"- **Reusable discovery:** {discovery}")
+    lines.append("")
     lines.append("### Gross, net and stress outcomes (same continuous account)")
     lines.append("")
     lines.append("| Policy | Cost | Primary ending NAV | SPY ending NAV | Primary CAGR | SPY CAGR | Gap (pp) | Primary max DD | SPY max DD |")
@@ -224,7 +239,11 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
         unresolving = att.get("ending_unresolved_positions") or []
         if unresolving:
             worst_age = max(int(r.get("age_sessions", 0)) for r in unresolving)
-            lines.append(f"  Ending unresolved positions: {len(unresolving)}; peak unresolved value {_money(att.get('peak_unresolved_value'))} on {att.get('peak_unresolved_date')}; oldest unresolved age {worst_age} sessions; carry value of ending unresolved positions {_money(sum(float(r.get('carry_value', 0.0)) for r in unresolving))}.")
+            carry_value = sum(float(r.get("carry_value", 0.0)) for r in unresolving)
+            if policy == "zero":
+                lines.append(f"  Ending unresolved positions: {len(unresolving)}; zero policy values them at $0; their last valid marks sum {_money(carry_value)}; peak unresolved policy value {_money(att.get('peak_unresolved_value'))} on {att.get('peak_unresolved_date')}; oldest unresolved age {worst_age} sessions.")
+            else:
+                lines.append(f"  Ending unresolved positions: {len(unresolving)}; peak unresolved carry value {_money(att.get('peak_unresolved_value'))} on {att.get('peak_unresolved_date')}; oldest unresolved age {worst_age} sessions; ending carry value {_money(carry_value)}.")
         top = att.get("top_contributors") or []
         if top:
             top_text = ", ".join(f"{row['ticker']} ({_money(row['pnl'])})" for row in top[:5])
