@@ -198,21 +198,21 @@
     "spy_reconciliation_passed": true,
     "stress_classification": "ARCHIVE_EARLY",
     "unresolved_ending_cases_frozen": 53,
-    "unresolved_ending_value_frozen": 62913.39,
+    "unresolved_ending_value_frozen": 62913.382888,
     "unverified_terminal_claims_remain": true,
     "why_limited": [
       "unresolved ending mark 44.87% of NAV exceeds 1% audit tolerance",
       "mean unresolved exposure 27.80% exceeds 1% audit tolerance"
     ]
   },
-  "generated_at": "2026-12-17T01:51:26.931397+00:00",
+  "generated_at": "2026-12-17T01:53:16.122151+00:00",
   "manifest": {
     "config_hash": "5e046934c9efbdb1e82f9cca22891ce60d09fba4b6ac99c6f00f70ad7ef4b84b",
-    "implementation_hash": "6b62dc3a7ca3ed09ed2ae6bf94834c89f9dc2f35e6c3ae6b070ef578efac2660",
+    "implementation_hash": "05db7ebf16da9820aba6830006d557e154386e89565b9cf3fbbfc188f8768a6f",
     "manifest_hash": "e3d1e54fb179ba4179bd4375753aaa711cd3414c929cc4efc01f0a0ca1d3df15"
   },
   "reason": "unverified terminal claims remain and unresolved ending mark 44.87% of NAV exceeds 1% audit tolerance; mean unresolved exposure 27.80% exceeds 1% audit tolerance",
-  "run_id": "as05r_dev_02",
+  "run_id": "as05r_v1_20261217",
   "study_id": "AS05R",
   "validation": {
     "audit_fixtures_passed": true,

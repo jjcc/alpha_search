@@ -2,30 +2,30 @@
   "files": {
     "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_CASES.csv": {
       "bytes": 47290,
-      "sha256": "7669093d5ba6821b5363f3c921e77b3c896b97833f93096fe058aa70cd416c96"
+      "sha256": "52814b77b1486548ab3e4880f1d2f504a823e3a8906f54bdeff1dfb827f19447"
     },
     "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_DECISIONS.json": {
-      "bytes": 7496,
-      "sha256": "6c452d62a1f12b277b46f25ca3631a606bd106929f2e28f65d822e3afe69de67"
+      "bytes": 7505,
+      "sha256": "f8432482db7f43d7e9b0379f10978a8322f6c3c59001e2ab4dad446f757dd27e"
     },
     "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_REPORT.md": {
-      "bytes": 11921,
-      "sha256": "a801474465a4cae633369122860c1a8492ae62276f284a7f0edf0c6a88f617e5"
+      "bytes": 11959,
+      "sha256": "925b944d32767f703e3ef94016731a3e411ecb73c851f20c4d16dd0ed10ad2ea"
     },
-    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02/artifacts_manifest.json": {
-      "bytes": 15127,
-      "sha256": "720b21bd1f937d383b3eecf141c336e7d0f6550c44d98a880475e2e25be2bcde"
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r/as05r_v1_20261217/artifacts_manifest.json": {
+      "bytes": 15132,
+      "sha256": "49e5ea523a7324d2828f0d2c6cda6a2cb489617b2ba496bbc67046bb41cffbe4"
     },
-    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02/decisions.json": {
-      "bytes": 6247,
-      "sha256": "607af7f4a433afd6be2e979a61a101cb4079a7094b09e1fe40aa9ea6435ac861"
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r/as05r_v1_20261217/decisions.json": {
+      "bytes": 6251,
+      "sha256": "bf5f1ceccc7ac7b68625bb97a13ce50ec0e26ccb4837ca6c08143707f002daa6"
     },
-    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02/summary.json": {
-      "bytes": 154353,
-      "sha256": "f11fdf138c721c642043447fbf686378fba21f3200796bc5f58f81e77407c3fe"
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r/as05r_v1_20261217/summary.json": {
+      "bytes": 154231,
+      "sha256": "2c4f46ae4f5f105baef9a67178e7b7394bcddb3bb5d88e1e27ca970ab516913a"
     }
   },
-  "generated_at": "2026-12-17T01:51:27.277328+00:00",
-  "run_id": "as05r_dev_02",
+  "generated_at": "2026-12-17T01:53:16.476993+00:00",
+  "run_id": "as05r_v1_20261217",
   "study_id": "AS05R"
 }

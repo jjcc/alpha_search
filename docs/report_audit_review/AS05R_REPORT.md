@@ -1,7 +1,7 @@
 # AlphaSearch05R: Settlement and Identity Reconciliation
 
 Verdict: **DATA_LIMITED**  
-Generated: 2026-12-17T01:51:26.931397+00:00 · Run `as05r_dev_02` · Period 2021-01-04 to 2026-12-14
+Generated: 2026-12-17T01:53:16.122151+00:00 · Run `as05r_v1_20261217` · Period 2021-01-04 to 2026-12-14
 
 ## Verdict first
 
@@ -63,18 +63,18 @@ Inherited-portfolio effect on the 2024 comparison: continuous corrected primary 
 | Cause | Cases | Ending cases | Frozen ending claims | Unresolved frozen ending | Ending economic value | Locked dollar-days | Stale days | Reserved slot-days |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | delisting_cutoff_without_documented_terms | 54 | 54 | 51 | 51 ($60,837.73) | $63,960.58 | $53,235,310.36 | 48420 | 48420 |
-| same_ticker_identity_change_unverified_continuity | 11 | 8 | 2 | 2 ($2,075.66) | $8,343.96 | $8,795,944.18 | 8894 | 8894 |
+| same_ticker_identity_change_unverified_continuity | 11 | 8 | 2 | 2 ($2,075.65) | $8,343.95 | $8,795,944.17 | 8894 | 8894 |
 | verified_same_share_class_ticker_change | 8 | 7 | 7 | 0 ($0.00) | $9,495.24 | $7,929,834.55 | 6118 | 6118 |
 | raw_bar_gap_or_directory_disappearance | 5 | 0 | 0 | 0 ($0.00) | $0.00 | $4,736.72 | 14 | 14 |
 
 - Frozen AS05 interruptions: 69 unique cases across 69 assets (60 ending claims on 60 assets; 9 resumed cases). Stale-mark log observations reconciled: 55467 (unique asset-sessions 55467); daily missing-close held days 55467; missing-open held days 55467; reserved slot-days 55467; locked dollar-days/value-days $61,690,241.62; longest age 1475 sessions; cases with a first missed exit 64; excluded replacement target occurrences 2650.
-- Combined unique cases across frozen and corrected paths: 78 across 75 assets; additional corrected-path cases: 9; combined stale days 63446; reserved slot-days 63446; locked dollar-days/value-days $69,965,825.81; longest age 1475 sessions; cases with first missed exit 73; cases with excluded replacement targets 73; cases with raw bars present on missing dates 9; cases with raw rows after end 9.
+- Combined unique cases across frozen and corrected paths: 78 across 75 assets; additional corrected-path cases: 9; combined stale days 63446; reserved slot-days 63446; locked dollar-days/value-days $69,965,825.79; longest age 1475 sessions; cases with first missed exit 73; cases with excluded replacement targets 73; cases with raw bars present on missing dates 9; cases with raw rows after end 9.
 - Unresolved ending mark: $65,537.20 / NAV 44.87% (claims-only fraction 41.77%); mean unresolved exposure 27.80%. Frozen audit tolerances: 1% ending and 1% mean unresolved exposure.
 - Stage A classifications: corrected carry **ARCHIVE_EARLY**, fixed-order stress **ARCHIVE_EARLY**, isolate diagnostic **ARCHIVE_EARLY**, settlement diagnostic **ARCHIVE_EARLY**.
 - Reconciliation passed: yes; unverified terminal claims remain: True.
 - Ending classification of corrected primary: cash $80,511.01; receivables $5.61; tradable equities $0.00; suspended equities $4,532.60; unresolved claims $61,004.60; sum equals ending NAV $146,053.83.
-- Split stale-mark reciprocal adjustments in corrected primary: 0 held-position events; daily tradability is classified separately from reserved slots (mean reserved slots 33.97). Verified settlement events applied in corrected primary: 0 (stock conversions 0; documented extinguishments 0). Local reference/action tables contain no documented merger/delisting consideration terms, so unresolved terminal claims remain at the split-adjusted last valid mark and never infer consideration from the last quote.
-- Smallest missing source/event set by affected dollar-days: documented terminal consideration/payment terms and continuity evidence for 59 unresolved ending cases in the corrected primary ($65,537.20 ending mark; $53,374,576.78 locked dollar-days), and 53 unresolved frozen AS05 ending claims ($62,913.38 ending mark; $51,274,419.84 locked dollar-days); leading source gap is delisting_cutoff_without_documented_terms (52 cases, $48,312,492.52 locked dollar-days) (59 ending cases, $65,537.20 ending mark, $53,374,576.78 locked dollar-days; top cases ['FPRX', 'MIK', 'HOME', 'APHA', 'MDP', 'MWK', 'HMHC', 'GSKY', 'APTS', 'SRRA', 'CPLG', 'APR', 'PSXP', 'MIME', 'RRD']).
+- Split stale-mark reciprocal adjustments in corrected primary: 0 held-position events coincided with missing closes (the fixture separately verifies reciprocal share/mark adjustment); daily tradability is classified separately from reserved slots (mean reserved slots 33.97). Verified settlement events applied in corrected primary: 0 (stock conversions 0; documented extinguishments 0). Local reference/action tables contain no documented merger/delisting consideration terms, so unresolved terminal claims remain at the split-adjusted last valid mark and never infer consideration from the last quote.
+- Smallest missing source/event set by affected dollar-days: documented terminal consideration/payment terms and continuity evidence for 59 unresolved ending cases in the corrected primary ($65,537.20 ending mark; $53,374,576.78 locked dollar-days), and 53 unresolved frozen AS05 ending claims ($62,913.38 ending mark; $51,274,419.84 locked dollar-days); leading source gap is delisting_cutoff_without_documented_terms (52 cases, $48,312,492.52 locked dollar-days). Top corrected-primary unresolved ending cases: ['FPRX', 'MIK', 'HOME', 'APHA', 'MDP', 'MWK', 'HMHC', 'GSKY', 'APTS', 'SRRA', 'CPLG', 'APR', 'PSXP', 'MIME', 'RRD'].
 - Why limited: unresolved ending mark 44.87% of NAV exceeds 1% audit tolerance; mean unresolved exposure 27.80% exceeds 1% audit tolerance.
 
 ## Validation and audit
@@ -85,7 +85,7 @@ Inherited-portfolio effect on the 2024 comparison: continuous corrected primary 
 - 253-session eligibility comparison on 72 signal dates: frozen mean 1692.2 vs corrected 1713.1; common name-dates 121653, added 1693, removed 187 (unique economic assets added 378, removed 35).
 - SPY unchanged reconciliation (max abs daily NAV difference by cost): {'0bp': 0.0, '5bp_bridge': 0.0, '10bp': 0.0, '25bp': 0.0}; all within $0.01: True.
 - Independent corrected ledger replay to $0.01: {'row2_corrected_bookkeeping': {'passed': True, 'days_compared': 1494, 'max_abs_nav_difference_carry': 2.473825588822365e-10, 'max_abs_nav_difference_stress': 1.8917489796876907e-10, 'issues': []}, 'row3_continuity_settlement': {'passed': True, 'days_compared': 1494, 'max_abs_nav_difference_carry': 2.0372681319713593e-10, 'max_abs_nav_difference_stress': 1.4551915228366852e-10, 'issues': []}, 'row4_corrected_primary': {'passed': True, 'days_compared': 1494, 'max_abs_nav_difference_carry': 1.6007106751203537e-10, 'max_abs_nav_difference_stress': 1.0186340659856796e-10, 'issues': []}}.
-- AS05R fixture tests: return code 0; summary 10 passed in 0.25s.
+- AS05R fixture tests: return code 0; summary 10 passed in 0.22s.
 - Daily five-way reconciliation (cash + receivables + tradable equities + suspended equities + unresolved claims = NAV): failed 0 of 1494 days in corrected primary.
 
 ## Reproducibility
@@ -93,16 +93,16 @@ Inherited-portfolio effect on the 2024 comparison: continuous corrected primary 
 One resumable offline command from the project root (all large outputs through the `output/` symlink to NAS):
 
 ```bash
-.venv/bin/python -m experiments.as05r.runner --config config/as05r_settlement_v1.json --run-id as05r_dev_02 --output-root output/as05r_dev
+.venv/bin/python -m experiments.as05r.runner --config config/as05r_settlement_v1.json --run-id as05r_v1_20261217
 ```
 
-- Run directory: `/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02`
+- Run directory: `/mnt/nas_nfs/dev/s104/alpha_search/output/as05r/as05r_v1_20261217`
 - Compact case CSV: `/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_CASES.csv`
 - Machine-readable decisions: `/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_DECISIONS.json`
-- Machine-readable checksums: `/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_CHECKSUMS.json`; full artifact manifest: `/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02/artifacts_manifest.json`
+- Machine-readable checksums: `/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_CHECKSUMS.json`; full artifact manifest: `/mnt/nas_nfs/dev/s104/alpha_search/output/as05r/as05r_v1_20261217/artifacts_manifest.json`
 - Config hash: `5e046934c9efbdb1e82f9cca22891ce60d09fba4b6ac99c6f00f70ad7ef4b84b`
 - Input manifest hash: `e3d1e54fb179ba4179bd4375753aaa711cd3414c929cc4efc01f0a0ca1d3df15`
-- Implementation hash: `6b62dc3a7ca3ed09ed2ae6bf94834c89f9dc2f35e6c3ae6b070ef578efac2660`
-- Observed wall time: 63.41 s; peak memory: 5455.2 MB
+- Implementation hash: `05db7ebf16da9820aba6830006d557e154386e89565b9cf3fbbfc188f8768a6f`
+- Observed wall time: 61.69 s; peak memory: 5480.0 MB
 
 Preserve the frozen manifest, full ledgers, validation records and case CSV. No live changes, optimization, or external service calls are authorized.
