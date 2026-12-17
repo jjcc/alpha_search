@@ -1,0 +1,689 @@
+"""One-command resumable AS05R runner.
+
+Command:
+  .venv/bin/python -m experiments.as05r.runner \
+    --config config/as05r_settlement_v1.json --run-id <new_run_id>
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import UTC, date, datetime
+import json
+import math
+from pathlib import Path
+import resource
+import subprocess
+import sys
+import time
+import traceback
+from collections import Counter
+from typing import Any, Mapping
+
+import numpy as np
+import polars as pl
+
+from .audit_reconcile import reconcile_frozen_as05, run_audit_fixtures
+from .common import (
+    append_attempt,
+    dependency_versions,
+    file_hash,
+    git_state,
+    implementation_hash,
+    load_config,
+    object_hash,
+    public_config,
+    resolve_path,
+    source_manifest,
+    stage_fingerprint,
+    write_json,
+)
+from .data import build_corrected_dataset, find_as05_cache, load_corrected_cache
+from .evaluate import run_attribution
+from .inventory import (
+    classify_cases,
+    compact_case_rows,
+    enumerate_run_cases,
+    merge_classified_cases,
+    summarize_cases,
+)
+from .market import (
+    build_corrected_market,
+    load_as05_frozen_data,
+    mapped_original_schedule,
+)
+from .reconcile import reconcile_corrected_ledger
+from .report import build_report
+
+
+def _jsonable(v: Any) -> Any:
+    if isinstance(v, dict):
+        return {str(k): _jsonable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_jsonable(x) for x in v]
+    if isinstance(v, (np.floating, np.integer)):
+        return v.item()
+    if isinstance(v, (date, datetime)):
+        return str(v)
+    if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+        return None
+    if isinstance(v, np.ndarray):
+        return [_jsonable(x) for x in v.tolist()]
+    return v
+
+
+def _siblings(config: Mapping[str, Any]) -> dict[str, Any]:
+    repo = Path(config.get("_repo_root", "."))
+    parent = repo.parent
+    ws = parent / "wsTrade"
+    out = {}
+    for name, candidates in (
+        ("stockcore", [ws / "stockcore", parent / "stockcore"]),
+        ("ema_geometry", [ws / "ema_geometry", parent / "ema_geometry"]),
+        ("momentum_burst", [ws / "momentum_burst", parent / "momentum_burst"]),
+    ):
+        found = next((p for p in candidates if p.exists()), None)
+        out[name] = {
+            "path": str(found) if found else str(candidates[0]),
+            "exists": found is not None,
+            "readme_sha256": file_hash(found / "README.md") if found and (found / "README.md").exists() else None,
+            "prep_files_sample": sorted([str(p.name) for p in found.glob("*")])[:30] if found else [],
+        }
+    return out
+
+
+class StageManager:
+    def __init__(self, run_dir: Path, config: Mapping[str, Any], manifest_hash: str):
+        self.run_dir = run_dir
+        self.config = config
+        self.manifest_hash = manifest_hash
+        self.stage_dir = run_dir / "stages"
+        self.attempt_log = run_dir / "attempts.jsonl"
+
+    def fingerprint(self, stage: str, extra: Any = None) -> str:
+        return stage_fingerprint(stage, self.config, self.manifest_hash, extra)
+
+    def completed(self, stage: str, fingerprint: str) -> dict[str, Any] | None:
+        marker = self.stage_dir / f"{stage}.json"
+        if not marker.exists():
+            return None
+        payload = json.loads(marker.read_text())
+        if payload.get("fingerprint") == fingerprint and payload.get("status") == "completed":
+            append_attempt(self.attempt_log, {"stage": stage, "status": "skipped_completed", "fingerprint": fingerprint})
+            return payload
+        append_attempt(self.attempt_log, {
+            "stage": stage, "status": "refused_changed_fingerprint",
+            "expected_fingerprint": payload.get("fingerprint"), "current_fingerprint": fingerprint,
+        })
+        raise RuntimeError(f"stage {stage} has a different completed fingerprint; refusing to overwrite")
+
+    def start(self, stage: str, fingerprint: str) -> None:
+        append_attempt(self.attempt_log, {"stage": stage, "status": "started", "fingerprint": fingerprint})
+
+    def finish(self, stage: str, fingerprint: str, payload: Mapping[str, Any]) -> None:
+        marker = self.stage_dir / f"{stage}.json"
+        if marker.exists():
+            old = json.loads(marker.read_text())
+            if old.get("fingerprint") != fingerprint:
+                append_attempt(self.attempt_log, {"stage": stage, "status": "refused_changed_fingerprint", "current_fingerprint": fingerprint})
+                raise RuntimeError(f"stage {stage} marker changed; refusing to overwrite")
+        else:
+            write_json(marker, {"stage": stage, "fingerprint": fingerprint, "status": "completed", "completed_at": datetime.now(UTC).isoformat(), **dict(payload)})
+        append_attempt(self.attempt_log, {"stage": stage, "status": "completed", "fingerprint": fingerprint})
+
+    def fail(self, stage: str, fingerprint: str, exc: BaseException) -> None:
+        append_attempt(self.attempt_log, {
+            "stage": stage, "status": "failed", "fingerprint": fingerprint,
+            "error_type": type(exc).__name__, "message": str(exc),
+        })
+
+
+def _frozen_inventory(frozen_data: Mapping[str, Any]) -> dict[str, Any]:
+    run_dir: Path = frozen_data["run_dir"]
+    sessions = frozen_data["sessions"]
+    start = sessions.index(date.fromisoformat("2021-01-04"))
+    end = sessions.index(date.fromisoformat("2026-12-14"))
+    fills = pl.read_parquet(run_dir / "stage_a" / "primary_fills_carry_10bp.parquet")
+    actions = pl.read_parquet(run_dir / "stage_a" / "primary_actions_carry_10bp.parquet")
+    exc = pl.read_parquet(run_dir / "stage_a" / "primary_exceptions_carry_10bp.parquet")
+    return enumerate_run_cases(
+        "row1_frozen_carry", frozen_data["market"], fills, actions, frozen_data["schedule"],
+        start_session=start, end_session=end, tickers=frozen_data["market"].tickers, exceptions=exc,
+    )
+
+
+def _load_run_parquet(dir_: Path, name: str) -> Any:
+    p = dir_ / name
+    if not p.exists():
+        raise FileNotFoundError(f"missing required attribution artifact: {p}")
+    return pl.read_parquet(p)
+
+
+def run(config_path: str, run_id: str, output_root_override: str | None = None) -> int:
+    wall_start = time.monotonic()
+    config = load_config(config_path)
+    output_root = Path(output_root_override).resolve() if output_root_override else resolve_path(config, "output_root")
+    output_root.mkdir(parents=True, exist_ok=True)
+    run_dir = output_root / run_id
+    command = (
+        f".venv/bin/python -m experiments.as05r.runner --config {config_path} --run-id {run_id}"
+        + (f" --output-root {output_root_override}" if output_root_override else "")
+    )
+    manifest = source_manifest(config)
+    if any(x.get("missing") for x in manifest["files"]):
+        raise FileNotFoundError("missing configured AS05R inputs")
+    manifest_hash = object_hash({
+        "files": manifest["files"],
+        "as05_run_dir": manifest["as05_run_dir"]["files"] if manifest["as05_run_dir"].get("exists") else [],
+    })
+    config_hash = object_hash(public_config(config))
+    impl_hash = implementation_hash()
+    git = git_state(Path(config.get("_repo_root", ".")))
+    freeze = {
+        "study_id": config["study_id"], "run_id": run_id, "created_at": datetime.now(UTC).isoformat(),
+        "config_path": config.get("_config_path"), "config": public_config(config),
+        "config_hash": config_hash, "manifest_hash": manifest_hash,
+        "source_manifest": manifest, "implementation_hash": impl_hash,
+        "git": git, "dependencies": dependency_versions(),
+        "seed": config["seed"], "dates": config["dates"],
+        "event_rules": config["event_rules"], "gates": config["gates"],
+        "exclusions": config["universe"], "decision_rules": config["decision_rules"],
+        "siblings": _siblings(config),
+    }
+    freeze_fp = object_hash({k: freeze[k] for k in ("config_hash", "manifest_hash", "implementation_hash", "seed", "dates", "event_rules", "gates")})
+    if run_dir.exists():
+        freeze_path = run_dir / "freeze_manifest.json"
+        if not freeze_path.exists():
+            raise FileExistsError(f"run directory exists without manifest; refusing to overwrite: {run_dir}")
+        old = json.loads(freeze_path.read_text())
+        old_fp = object_hash({k: old.get(k) for k in ("config_hash", "manifest_hash", "implementation_hash", "seed", "dates", "event_rules", "gates")})
+        if old_fp != freeze_fp:
+            append_attempt(run_dir / "attempts.jsonl", {"stage": "freeze_manifest", "status": "refused_changed_fingerprint", "old_fingerprint": old_fp, "new_fingerprint": freeze_fp})
+            raise RuntimeError(f"run {run_id} exists with changed fingerprint; refusing to overwrite")
+        if (run_dir / "summary.json").exists():
+            existing = json.loads((run_dir / "summary.json").read_text())
+            print(json.dumps({"run_id": run_id, "decision": existing.get("decision"), "resumed_completed_run": True, "run_dir": str(run_dir)}, sort_keys=True))
+            return 0
+    else:
+        run_dir.mkdir(parents=True, exist_ok=False)
+        write_json(run_dir / "freeze_manifest.json", freeze)
+        write_json(run_dir / "config_snapshot.json", public_config(config))
+
+    stages = StageManager(run_dir, config, manifest_hash)
+    current_stage = "init"
+    try:
+        # ---------------- frozen data and audit/reconciliation stage
+        current_stage = "audit_reconcile"
+        frozen_data = load_as05_frozen_data(config)
+        frozen_inventory = _frozen_inventory(frozen_data)
+        audit_fp = stages.fingerprint("audit_reconcile")
+        marker = stages.completed("audit_reconcile", audit_fp)
+        if marker is not None:
+            audit_fixtures = json.loads((run_dir / "audit_fixtures.json").read_text())
+            reconciliation = json.loads((run_dir / "reconciliation_frozen.json").read_text())
+        else:
+            stages.start("audit_reconcile", audit_fp)
+            try:
+                audit_fixtures = run_audit_fixtures()
+                write_json(run_dir / "audit_fixtures.json", _jsonable(audit_fixtures))
+                reconciliation = reconcile_frozen_as05(config, frozen_data, frozen_inventory)
+                write_json(run_dir / "reconciliation_frozen.json", _jsonable(reconciliation))
+                write_json(run_dir / "frozen_inventory.json", _jsonable({
+                    "stats": {
+                        "cases": len(frozen_inventory["cases"]),
+                        "ending_cases": sum(1 for c in frozen_inventory["cases"] if c.get("ending_case")),
+                        "logged_stale_mark_rows": frozen_inventory["logged_stale_mark_rows"],
+                        "daily_missing_close_days": frozen_inventory["daily_missing_close_days"],
+                        "daily_missing_open_days": frozen_inventory["daily_missing_open_days"],
+                        "held_position_days": frozen_inventory["held_position_days"],
+                    },
+                    "cases": frozen_inventory["cases"],
+                }))
+                stages.finish("audit_reconcile", audit_fp, {"audit_passed": audit_fixtures.get("passed"), "reconciliation_passed": reconciliation.get("passed")})
+            except Exception as exc:
+                stages.fail("audit_reconcile", audit_fp, exc)
+                raise
+
+        # ---------------- pytest fixture suite
+        current_stage = "fixtures_pytest"
+        pytest_fp = stages.fingerprint("fixtures_pytest")
+        marker = stages.completed("fixtures_pytest", pytest_fp)
+        if marker is not None:
+            pytest_result = marker["result"]
+        else:
+            stages.start("fixtures_pytest", pytest_fp)
+            proc = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", "tests/test_as05r.py"],
+                cwd=Path(config.get("_repo_root", ".")), capture_output=True, text=True,
+            )
+            lines = [x for x in proc.stdout.strip().splitlines() if x.strip()]
+            pytest_result = {
+                "returncode": int(proc.returncode),
+                "summary": lines[-1] if lines else "",
+                "stdout_tail": proc.stdout[-3000:], "stderr_tail": proc.stderr[-1000:],
+            }
+            write_json(run_dir / "pytest_fixtures.json", _jsonable(pytest_result))
+            stages.finish("fixtures_pytest", pytest_fp, {"result": pytest_result})
+            if proc.returncode != 0:
+                stages.fail("fixtures_pytest", pytest_fp, RuntimeError("AS05R fixture tests failed"))
+
+        # ---------------- corrected identity/panel cache
+        current_stage = "corrected_panel"
+        panel_fp = stages.fingerprint("corrected_panel", {"panel_version": "as05r-panel-v1"})
+        cache_root = run_dir / "cache"
+        cache_root.mkdir(parents=True, exist_ok=True)
+        cache_dir = cache_root / f"corrected_{panel_fp[:20]}"
+        marker = stages.completed("corrected_panel", panel_fp)
+        if marker is not None:
+            corrected_data = load_corrected_cache(Path(marker["cache_dir"]))
+        else:
+            stages.start("corrected_panel", panel_fp)
+            try:
+                if cache_dir.exists() and (cache_dir / "meta.json").exists():
+                    corrected_data = load_corrected_cache(cache_dir)
+                elif cache_dir.exists():
+                    raise RuntimeError(f"incomplete immutable corrected cache exists: {cache_dir}")
+                else:
+                    as05_cache = find_as05_cache(resolve_path(config, "as05_run_dir"))
+                    corrected_data = build_corrected_dataset(
+                        config, resolve_path(config, "as05_run_dir"), as05_cache, cache_dir=cache_dir
+                    )
+                stages.finish("corrected_panel", panel_fp, {"cache_dir": str(cache_dir)})
+            except Exception as exc:
+                stages.fail("corrected_panel", panel_fp, exc)
+                raise
+        corrected_market = build_corrected_market(corrected_data)
+        mapped_schedule, mapping_flags = mapped_original_schedule(config, corrected_data)
+
+        # ---------------- attribution runs
+        current_stage = "attribution"
+        attribution_fp = stages.fingerprint("attribution", {"panel": panel_fp})
+        marker = stages.completed("attribution", attribution_fp)
+        if marker is not None:
+            attribution = json.loads((run_dir / "attribution" / "attribution_summary.json").read_text())
+        else:
+            stages.start("attribution", attribution_fp)
+            try:
+                out = run_attribution(
+                    config, frozen_data, frozen_inventory, corrected_data, corrected_market,
+                    mapped_schedule, mapping_flags, detailed_dir=run_dir / "attribution",
+                )
+                attribution = _jsonable(out["attribution"])
+                write_json(run_dir / "attribution" / "attribution_summary.json", attribution)
+                write_json(run_dir / "attribution" / "mapping_flags.json", _jsonable(mapping_flags))
+                stages.finish("attribution", attribution_fp, {"summary": "attribution/attribution_summary.json"})
+            except Exception as exc:
+                stages.fail("attribution", attribution_fp, exc)
+                raise
+
+        # ---------------- corrected ledger replay (independent to one cent)
+        current_stage = "corrected_replay"
+        replay_fp = stages.fingerprint("corrected_replay", {"attribution": attribution_fp})
+        marker = stages.completed("corrected_replay", replay_fp)
+        if marker is not None:
+            replay_results = marker["replay"]
+        else:
+            stages.start("corrected_replay", replay_fp)
+            sessions = frozen_data["sessions"]
+            start_session = sessions.index(date.fromisoformat(config["dates"]["first_entry_open"]))
+            end_session = sessions.index(date.fromisoformat(config["dates"]["end"]))
+            replay_results = {}
+            for run_key, market, prefix in (
+                ("row2_corrected_bookkeeping", frozen_data["market"], "row2_carry_10bp"),
+                ("row3_continuity_settlement", corrected_market, "row3_carry_10bp"),
+                ("row4_corrected_primary", corrected_market, "row4_carry_10bp"),
+            ):
+                daily = _load_run_parquet(run_dir / "attribution", f"{prefix}_daily.parquet").sort("trade_date")
+                fills = _load_run_parquet(run_dir / "attribution", f"{prefix}_fills.parquet")
+                actions = _load_run_parquet(run_dir / "attribution", f"{prefix}_actions.parquet")
+                rr = reconcile_corrected_ledger(
+                    market, fills, actions, start_session=start_session, end_session=end_session,
+                    starting_capital=float(config["portfolio"]["starting_capital"]),
+                    cost_bps=float(config["costs_bps_per_side"]["primary"]),
+                    expected_nav_carry=daily["nav_carry"].to_numpy(),
+                    expected_nav_stress=daily["nav_stress_zero"].to_numpy(),
+                )
+                replay_results[run_key] = rr
+            write_json(run_dir / "corrected_ledger_replay.json", _jsonable(replay_results))
+            stages.finish("corrected_replay", replay_fp, {"replay": replay_results})
+            if not all(v.get("passed") for v in replay_results.values()):
+                stages.fail("corrected_replay", replay_fp, RuntimeError("corrected ledger replay failed"))
+
+        # ---------------- interrupted-case census and evidence classification
+        current_stage = "inventory_cases"
+        inventory_fp = stages.fingerprint("inventory_cases", {"attribution": attribution_fp, "replay": replay_fp})
+        marker = stages.completed("inventory_cases", inventory_fp)
+        if marker is not None:
+            inventory_summary = json.loads((run_dir / "inventory_summary.json").read_text())
+        else:
+            stages.start("inventory_cases", inventory_fp)
+            try:
+                sessions = frozen_data["sessions"]
+                start_session = sessions.index(date.fromisoformat(config["dates"]["first_entry_open"]))
+                end_session = sessions.index(date.fromisoformat(config["dates"]["end"]))
+                attr_dir = run_dir / "attribution"
+                run_cases: dict[str, list[dict[str, Any]]] = {}
+                # Frozen row.
+                frozen_cases = list(frozen_inventory["cases"])
+                # Row2 on frozen asset universe (same IDs as frozen).
+                row2_fills = _load_run_parquet(attr_dir, "row2_carry_10bp_fills.parquet")
+                row2_actions = _load_run_parquet(attr_dir, "row2_carry_10bp_actions.parquet")
+                row2_exc = _load_run_parquet(attr_dir, "row2_carry_10bp_exceptions.parquet")
+                r2 = enumerate_run_cases(
+                    "row2_corrected_bookkeeping", frozen_data["market"], row2_fills, row2_actions,
+                    frozen_data["schedule"], start_session=start_session, end_session=end_session,
+                    tickers=frozen_data["market"].tickers, exceptions=row2_exc,
+                )
+                run_cases["row2_corrected_bookkeeping"] = r2["cases"]
+                # Row3 corrected economic universe with mapped original selections.
+                row3_fills = _load_run_parquet(attr_dir, "row3_carry_10bp_fills.parquet")
+                row3_actions = _load_run_parquet(attr_dir, "row3_carry_10bp_actions.parquet")
+                row3_exc = _load_run_parquet(attr_dir, "row3_carry_10bp_exceptions.parquet")
+                r3 = enumerate_run_cases(
+                    "row3_continuity_settlement", corrected_market, row3_fills, row3_actions,
+                    mapped_schedule, start_session=start_session, end_session=end_session,
+                    tickers=corrected_data["tickers"], exceptions=row3_exc,
+                )
+                run_cases["row3_continuity_settlement"] = r3["cases"]
+                # Row4 corrected primary.
+                row4_fills = _load_run_parquet(attr_dir, "row4_carry_10bp_fills.parquet")
+                row4_actions = _load_run_parquet(attr_dir, "row4_carry_10bp_actions.parquet")
+                row4_exc = _load_run_parquet(attr_dir, "row4_carry_10bp_exceptions.parquet")
+                r4 = enumerate_run_cases(
+                    "row4_corrected_primary", corrected_market, row4_fills, row4_actions,
+                    corrected_data["corrected_schedule"], start_session=start_session,
+                    end_session=end_session, tickers=corrected_data["tickers"], exceptions=row4_exc,
+                )
+                run_cases["row4_corrected_primary"] = r4["cases"]
+                run_cases["row1_frozen_carry"] = frozen_cases
+                all_raw_tickers = sorted({c["ticker"] for cases in run_cases.values() for c in cases})
+                bar_files = sorted(resolve_path(config, "bar_dir").glob("year=*/data.parquet"))
+                raw_bars = (
+                    pl.scan_parquet([str(p) for p in bar_files], hive_partitioning=True)
+                    .select("ticker", "ts")
+                    .with_columns(pl.col("ts").dt.convert_time_zone("America/New_York").dt.date().alias("trade_date"))
+                    .filter(pl.col("ticker").is_in(all_raw_tickers) & (pl.col("trade_date") <= date.fromisoformat(config["dates"]["end"])))
+                    .select("ticker", "trade_date").unique().collect()
+                )
+                dated_raw = pl.read_parquet(resolve_path(config, "dated_directory")).with_columns(
+                    pl.col("as_of_date").str.slice(0, 10).str.to_date()
+                )
+                master_raw = pl.read_parquet(resolve_path(config, "security_master"))
+                ca_raw = pl.read_parquet(resolve_path(config, "corporate_actions"))
+                run_info = {
+                    "row1_frozen_carry": {"kind": "as05"},
+                    "row2_corrected_bookkeeping": {"kind": "as05"},
+                    "row3_continuity_settlement": {"kind": "corrected"},
+                    "row4_corrected_primary": {"kind": "corrected"},
+                }
+                classified_by_run: dict[str, list[dict[str, Any]]] = {}
+                for run_name, cases in run_cases.items():
+                    classified_by_run[run_name] = classify_cases(
+                        cases, config=config, corrected_data=corrected_data, as05_frozen=frozen_data,
+                        run_info=run_info, raw_bars=raw_bars, dated=dated_raw,
+                        master=master_raw, corporate_actions=ca_raw,
+                    )
+                merged_cases = merge_classified_cases(classified_by_run)
+                case_rows = compact_case_rows(merged_cases, config)
+                cases_df = pl.DataFrame(case_rows)
+                cases_df.write_parquet(run_dir / "cases_all.parquet", compression="zstd")
+                csv_text = cases_df.write_csv()
+                (run_dir / "AS05R_CASES.csv").write_text(csv_text)
+                cases_doc_path = resolve_path(config, "cases_csv_path")
+                cases_doc_path.parent.mkdir(parents=True, exist_ok=True)
+                cases_doc_path.write_text(csv_text)
+                inventory_summary = summarize_cases(
+                    case_rows, frozen_cases,
+                    {
+                        "logged_stale_mark_rows": frozen_inventory["logged_stale_mark_rows"],
+                        "daily_missing_close_days": frozen_inventory["daily_missing_close_days"],
+                        "daily_missing_open_days": frozen_inventory["daily_missing_open_days"],
+                    },
+                )
+                inventory_summary["cases_csv_path"] = str(cases_doc_path)
+                inventory_summary["cases_csv_run_path"] = str(run_dir / "AS05R_CASES.csv")
+                # Per-run event class counts for audit.
+                inventory_summary["event_classes_by_run"] = {
+                    rn: dict(Counter(c.get("event_class") for c in cl))
+                    for rn, cl in classified_by_run.items()
+                }
+                write_json(run_dir / "inventory_summary.json", _jsonable(inventory_summary))
+                stages.finish("inventory_cases", inventory_fp, {"summary": "inventory_summary.json"})
+            except Exception as exc:
+                stages.fail("inventory_cases", inventory_fp, exc)
+                raise
+
+        # ---------------- decision and report
+        current_stage = "decision_report"
+        row4 = attribution.get("row4_corrected_primary") or {}
+        m10 = row4.get("metrics_at_10bp") or {}
+        stress10 = (row4.get("stress_metrics_by_cost") or {}).get("10bp") or {}
+        carry_class = (row4.get("classification") or {}).get("classification")
+        stress_class = (row4.get("stress_classification") or {}).get("classification")
+        diag = attribution.get("diagnostics") or {}
+        diag_iso = (diag.get("isolate_after_20") or {}).get("classification") or {}
+        diag_set = (diag.get("hypothetical_settlement_after_20") or {}).get("classification") or {}
+        diag_iso_class = diag_iso.get("classification")
+        diag_set_class = diag_set.get("classification")
+        ending_unresolved_value = float(m10.get("ending_unresolved_value") or 0.0)
+        ending_fraction = m10.get("unresolved_ending_fraction_of_nav")
+        ending_claims_fraction = m10.get("unresolved_claims_ending_fraction_of_nav")
+        mean_unresolved = float(m10.get("mean_unresolved_exposure") or 0.0)
+        tol_end = float(config["gates"]["audit_tolerance_unresolved_ending_fraction_of_nav"])
+        tol_mean = float(config["gates"]["audit_tolerance_mean_unresolved_exposure"])
+        # Count frozen ending cases that remain unverified after evidence classification.
+        cases_df = pl.read_parquet(run_dir / "cases_all.parquet") if (run_dir / "cases_all.parquet").exists() else pl.DataFrame()
+        if cases_df.height:
+            unresolved_frozen = cases_df.filter(
+                pl.col("ending_claim_frozen_as05") & (pl.col("status") != "resolved_by_verified_continuity")
+            )
+            unresolved_ending_count_frozen = unresolved_frozen.height
+            unresolved_ending_value_frozen = float(unresolved_frozen["economic_value"].sum()) if unresolved_frozen.height else 0.0
+        else:
+            unresolved_frozen = cases_df
+            unresolved_ending_count_frozen = 0
+            unresolved_ending_value_frozen = 0.0
+        unverified_terminal_claims_remain = unresolved_ending_count_frozen > 0
+        sensitivity_changes = carry_class != stress_class
+        diagnostic_changes = carry_class != diag_iso_class or carry_class != diag_set_class
+        ending_tolerance_exceeded = ending_fraction is not None and float(ending_fraction) > tol_end
+        mean_tolerance_exceeded = mean_unresolved > tol_mean
+        spy_rec = attribution.get("spy_reconciliation") or {}
+        spy_passed = all(bool(v.get("passed")) for v in spy_rec.values())
+        replay_passed = all(bool(v.get("passed")) for v in replay_results.values())
+        reconciliation_passed = bool(
+            (audit_fixtures or {}).get("passed")
+            and (reconciliation or {}).get("passed")
+            and spy_passed and replay_passed
+            and pytest_result.get("returncode") == 0
+        )
+        why_limited: list[str] = []
+        if unverified_terminal_claims_remain:
+            if sensitivity_changes:
+                why_limited.append(f"fixed-order valuation sensitivity changes Stage A decision ({carry_class} vs {stress_class})")
+            if diagnostic_changes:
+                why_limited.append(f"diagnostics change Stage A decision (isolate={diag_iso_class}, settlement={diag_set_class}, carry={carry_class})")
+            if ending_tolerance_exceeded:
+                why_limited.append(f"unresolved ending mark {ending_fraction:.2%} of NAV exceeds {tol_end:.0%} audit tolerance")
+            if mean_tolerance_exceeded:
+                why_limited.append(f"mean unresolved exposure {mean_unresolved:.2%} exceeds {tol_mean:.0%} audit tolerance")
+        if not reconciliation_passed:
+            decision = "AUDIT_FAILED"
+            reason = "reconciliation or fixture audit failed; economic interpretation stopped"
+        elif carry_class == "INCONCLUSIVE":
+            decision = "INCONCLUSIVE"
+            reason = "corrected primary Stage A classification is inconclusive (fewer than four full calendar years)"
+        elif unverified_terminal_claims_remain and (sensitivity_changes or diagnostic_changes or ending_tolerance_exceeded or mean_tolerance_exceeded):
+            decision = "DATA_LIMITED"
+            reason = "unverified terminal claims remain and " + "; ".join(why_limited)
+        elif carry_class == "ARCHIVE_EARLY":
+            decision = "ARCHIVE_CONFIRMED"
+            reason = "corrected primary and fixed-order valuation sensitivity agree on Stage A archive early and residual claims are within frozen audit tolerances"
+        elif carry_class == "RUN_STAGE_B":
+            decision = "READY_FOR_STAGE_B"
+            reason = "Stage A passes under the corrected primary and residuals are within frozen audit tolerances; original Stage B is the next decision"
+        else:
+            decision = "INCONCLUSIVE"
+            reason = f"uncorrected Stage A classification {carry_class} cannot support archive or advance"
+        # Smallest missing source/event set by affected dollar-days for unverified frozen ending claims.
+        smallest_missing = {}
+        if cases_df.height:
+            unf = cases_df.filter(
+                pl.col("ending_claim_frozen_as05") & (pl.col("status") != "resolved_by_verified_continuity")
+            )
+            if unf.height:
+                grp = unf.group_by("event_class").agg(
+                    pl.len().alias("n"),
+                    pl.col("economic_value").sum().alias("ending_value"),
+                    pl.col("locked_dollar_days").sum().alias("locked_dd"),
+                    pl.col("old_ticker").alias("tickers"),
+                ).sort("locked_dd", descending=True)
+                top = grp.row(0, named=True) if grp.height else None
+                if top:
+                    # Top cases by locked dollar-days for the leading missing class (or all unresolved).
+                    top_cases = unf.sort("locked_dollar_days", descending=True).head(10)["old_ticker"].to_list()
+                    smallest_missing = {
+                        "description": f"documented terminal consideration/payment terms for {top['event_class']} events (and repeated acquisition/delisting terms)",
+                        "event_class": top["event_class"],
+                        "ending_cases": int(top["n"]),
+                        "ending_economic_value": float(top["ending_value"]),
+                        "locked_dollar_days": float(top["locked_dd"]),
+                        "top_cases": top_cases,
+                        "all_unresolved_ending_cases": int(unf.height),
+                        "all_unresolved_ending_economic_value": float(unf["economic_value"].sum()),
+                        "all_unresolved_ending_locked_dollar_days": float(unf["locked_dollar_days"].sum()),
+                    }
+        decisions = {
+            "decision": decision, "reason": reason,
+            "reconciliation_passed": reconciliation_passed,
+            "audit_fixtures_passed": (audit_fixtures or {}).get("passed"),
+            "frozen_reconciliation_passed": (reconciliation or {}).get("passed"),
+            "spy_reconciliation_passed": spy_passed,
+            "corrected_ledger_replay_passed": replay_passed,
+            "fixtures_pytest_returncode": pytest_result.get("returncode"),
+            "carry_classification": carry_class,
+            "stress_classification": stress_class,
+            "diagnostic_isolate_classification": diag_iso_class,
+            "diagnostic_settlement_classification": diag_set_class,
+            "sensitivity_changes_decision": sensitivity_changes,
+            "diagnostic_changes_decision": diagnostic_changes,
+            "unverified_terminal_claims_remain": unverified_terminal_claims_remain,
+            "unresolved_ending_cases_frozen": int(unresolved_ending_count_frozen),
+            "unresolved_ending_value_frozen": float(unresolved_ending_value_frozen),
+            "ending_unresolved_value": float(ending_unresolved_value),
+            "ending_unresolved_fraction_of_nav": ending_fraction,
+            "ending_unresolved_claims_fraction_of_nav": ending_claims_fraction,
+            "mean_unresolved_exposure": mean_unresolved,
+            "ending_tolerance": tol_end, "mean_tolerance": tol_mean,
+            "ending_tolerance_exceeded": ending_tolerance_exceeded,
+            "mean_tolerance_exceeded": mean_tolerance_exceeded,
+            "why_limited": why_limited,
+            "smallest_missing_evidence": smallest_missing,
+            "G_points_carry": (row4.get("classification") or {}).get("G_points"),
+            "D_points_carry": (row4.get("classification") or {}).get("D_points"),
+            "G_points_stress": (row4.get("stress_classification") or {}).get("G_points"),
+            "D_points_stress": (row4.get("stress_classification") or {}).get("D_points"),
+            "failed_reconciliations": int(m10.get("failed_reconciliations") or 0),
+            "daily_reconciliations": int(m10.get("daily_reconciliations") or 0),
+        }
+        write_json(run_dir / "decisions.json", _jsonable(decisions))
+        if corrected_data.get("segments_df") is not None and hasattr(corrected_data.get("segments_df"), "height"):
+            segments_count = int(corrected_data["segments_df"].height)
+        else:
+            segments_count = int(len(corrected_data.get("segments", [])))
+        identity_summary = {
+            "segments": segments_count,
+            "segments_count": segments_count,
+            "econ_assets": int(len(corrected_data.get("tickers", [])) - len(corrected_data.get("extra_tickers", []))),
+            "continuity_links": len(corrected_data.get("continuity_links", [])),
+            "rejected_links_total": len(corrected_data.get("rejected_links", [])),
+            "rejected_link_reasons": dict(Counter(x.get("reason") for x in corrected_data.get("rejected_links", []))),
+            "split_ambiguous_tickers": corrected_data.get("actions", {}).get("split_ambiguous_tickers", []),
+            "mapping_duplicates": len((mapping_flags or {}).get("duplicate_mappings", [])),
+            "mapping_unmapped": len((mapping_flags or {}).get("unmapped_orders", [])),
+            "extra_tickers": corrected_data.get("extra_tickers", []),
+        }
+        identity_summary["segments"] = identity_summary["segments_count"]
+        timing = {
+            "wall_seconds": float(time.monotonic() - wall_start),
+            "peak_rss_mb": float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0),
+        }
+        summary = {
+            "study_id": config["study_id"], "run_id": run_id, "generated_at": datetime.now(UTC).isoformat(),
+            "decision": decision, "reason": reason, "run_dir": str(run_dir), "command": command,
+            "manifest": {
+                "config_path": config.get("_config_path"), "config_hash": config_hash,
+                "manifest_hash": manifest_hash, "implementation_hash": impl_hash,
+                "git": git, "dependencies": dependency_versions(),
+                "seed": config["seed"], "siblings": freeze["siblings"],
+            },
+            "audit_fixtures": audit_fixtures,
+            "reconciliation": reconciliation,
+            "validation": {
+                "corrected_ledger_replay": replay_results,
+                "pytest_fixtures": pytest_result,
+            },
+            "corrected_identity": identity_summary,
+            "attribution": attribution,
+            "inventory": inventory_summary,
+            "decisions": decisions,
+            "cases_csv_path": str(resolve_path(config, "cases_csv_path")),
+            "timing": timing,
+        }
+        write_json(run_dir / "summary.json", _jsonable(summary))
+        report_path = resolve_path(config, "report_path")
+        report_text = build_report(_jsonable(summary), config, run_dir / "AS05R_REPORT.md")
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(report_text)
+        # Artifact checksums after report/summary/cases are final.
+        artifacts = []
+        for p in sorted(run_dir.rglob("*")):
+            if p.is_file():
+                artifacts.append({
+                    "path": str(p.relative_to(run_dir)), "bytes": p.stat().st_size,
+                    "sha256": file_hash(p),
+                })
+        artifacts.append({
+            "path": str(report_path), "bytes": report_path.stat().st_size,
+            "sha256": file_hash(report_path),
+        })
+        cases_doc = resolve_path(config, "cases_csv_path")
+        artifacts.append({
+            "path": str(cases_doc), "bytes": cases_doc.stat().st_size,
+            "sha256": file_hash(cases_doc),
+        })
+        write_json(run_dir / "artifacts_manifest.json", {
+            "run_id": run_id, "generated_at": datetime.now(UTC).isoformat(),
+            "wall_seconds": timing["wall_seconds"], "peak_rss_mb": timing["peak_rss_mb"],
+            "artifacts": artifacts,
+        })
+        print(json.dumps({
+            "run_id": run_id, "decision": decision, "reason": reason,
+            "run_dir": str(run_dir), "report": str(report_path),
+            "cases_csv": str(cases_doc), "reconciliation_passed": reconciliation_passed,
+        }, sort_keys=True, default=str))
+        return 0
+    except Exception as exc:
+        try:
+            if run_dir.exists():
+                append_attempt(run_dir / "attempts.jsonl", {
+                    "stage": current_stage, "status": "failed_exception",
+                    "error_type": type(exc).__name__, "message": str(exc),
+                    "traceback": traceback.format_exc(limit=5),
+                })
+        except Exception:
+            pass
+        raise
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="AS05R offline one-command runner")
+    parser.add_argument("--config", default="config/as05r_settlement_v1.json")
+    parser.add_argument("--run-id", default=None)
+    parser.add_argument("--output-root", default=None)
+    args = parser.parse_args(argv)
+    run_id = args.run_id or f"as05r_{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+    return run(args.config, run_id, args.output_root)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

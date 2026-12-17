@@ -501,14 +501,92 @@ def _date_range(start: date, end: date) -> list[date]:
     return out
 
 
+def merge_classified_cases(case_lists_by_run: Mapping[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Merge identical interruptions observed on multiple runs, preserving frozen priority."""
+    merged: dict[tuple[Any, ...], dict[str, Any]] = {}
+    priority = ["row1_frozen_carry", "row2_corrected_bookkeeping", "row3_continuity_settlement", "row4_corrected_primary"]
+    run_names = [r for r in priority if r in case_lists_by_run] + [r for r in case_lists_by_run if r not in priority]
+    for run in run_names:
+        for c in case_lists_by_run[run]:
+            key = (
+                c.get("economic_id"), c.get("ticker"), str(c.get("start_date")),
+                str(c.get("end_date")), c.get("event_class"),
+            )
+            if key not in merged:
+                row = dict(c)
+                row["runs_observed"] = [run]
+                row["ending_claim_frozen_as05"] = bool(run == "row1_frozen_carry" and c.get("ending_case"))
+                row["ending_case_any_run"] = bool(c.get("ending_case"))
+                merged[key] = row
+            else:
+                row = merged[key]
+                if run not in row["runs_observed"]:
+                    row["runs_observed"].append(run)
+                row["ending_case_any_run"] = bool(row.get("ending_case_any_run") or c.get("ending_case"))
+                if run == "row1_frozen_carry" and c.get("ending_case"):
+                    row["ending_claim_frozen_as05"] = True
+    return list(merged.values())
+
+
+def summarize_cases(rows: list[dict[str, Any]], frozen_cases: list[dict[str, Any]], frozen_stats: Mapping[str, Any]) -> dict[str, Any]:
+    by_cause: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        cls = r.get("event_class") or "unclassified"
+        c = by_cause.setdefault(cls, {
+            "event_class": cls, "cases": 0, "ending_cases": 0, "ending_claim_frozen_cases": 0,
+            "ending_economic_value": 0.0, "ending_claim_frozen_economic_value": 0.0,
+            "locked_dollar_days": 0.0, "value_days": 0.0, "stale_days": 0, "reserved_slot_days": 0,
+        })
+        c["cases"] += 1
+        c["locked_dollar_days"] += float(r.get("locked_dollar_days") or 0.0)
+        c["value_days"] += float(r.get("value_days") or 0.0)
+        c["stale_days"] += int(r.get("stale_days") or 0)
+        c["reserved_slot_days"] += int(r.get("reserved_slot_days") or 0)
+        if r.get("ending_case_any_run"):
+            c["ending_cases"] += 1
+            c["ending_economic_value"] += float(r.get("economic_value") or 0.0)
+        if r.get("ending_claim_frozen_as05"):
+            c["ending_claim_frozen_cases"] += 1
+            c["ending_claim_frozen_economic_value"] += float(r.get("economic_value") or 0.0)
+    causes = sorted(by_cause.values(), key=lambda x: (-x["locked_dollar_days"], x["event_class"]))
+    frozen_case_count = len(frozen_cases)
+    frozen_ending = [c for c in frozen_cases if c.get("ending_case")]
+    return {
+        "frozen_case_count": frozen_case_count,
+        "frozen_ending_count": len(frozen_ending),
+        "frozen_ending_economic_value": float(sum(float(c.get("end_value", 0.0)) for c in frozen_ending)),
+        "frozen_stale_log_rows": int(frozen_stats.get("logged_stale_mark_rows", 0)),
+        "frozen_stale_unique": int(frozen_stats.get("logged_stale_mark_rows", 0)),
+        "frozen_missing_close_days": int(frozen_stats.get("daily_missing_close_days", 0)),
+        "frozen_missing_open_days": int(frozen_stats.get("daily_missing_open_days", 0)),
+        "combined_case_count": len(rows),
+        "additional_corrected_case_count": len(rows) - frozen_case_count,
+        "unique_assets": len({r.get("old_ticker") for r in rows}),
+        "unique_interruptions": len(rows),
+        "total_stale_days": int(sum(int(r.get("stale_days") or 0) for r in rows)),
+        "total_reserved_slot_days": int(sum(int(r.get("reserved_slot_days") or 0) for r in rows)),
+        "total_locked_dollar_days": float(sum(float(r.get("locked_dollar_days") or 0.0) for r in rows)),
+        "total_value_days": float(sum(float(r.get("value_days") or 0.0) for r in rows)),
+        "longest_age_sessions": max((int(r.get("longest_age_sessions") or 0) for r in rows), default=0),
+        "cases_with_first_missed_exit": int(sum(1 for r in rows if r.get("first_missed_exit"))),
+        "cases_with_excluded_replacements": int(sum(1 for r in rows if int(r.get("excluded_replacement_targets") or 0) > 0)),
+        "causes": causes,
+    }
+
+
 def compact_case_rows(cases: list[dict[str, Any]], config: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Normalize to the compact AS05R_CASES.csv schema and rank by locked dollar-days."""
     rows = []
     for c in cases:
+        runs = c.get("runs_observed")
+        if isinstance(runs, (list, tuple)):
+            runs = ",".join(str(x) for x in runs)
         rows.append({
             "case_id": "",
-            "runs_observed": c.get("run_name"),
+            "runs_observed": runs if runs is not None else c.get("run_name"),
             "ending_case": bool(c.get("ending_case")),
+            "ending_claim_frozen_as05": bool(c.get("ending_claim_frozen_as05", False)),
+            "ending_case_any_run": bool(c.get("ending_case_any_run", c.get("ending_case", False))),
             "old_asset_id": c.get("old_asset_id"),
             "successor_id": c.get("successor_id"),
             "old_ticker": c.get("ticker"),
