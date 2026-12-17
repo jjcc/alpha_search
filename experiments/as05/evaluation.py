@@ -457,6 +457,18 @@ def run_stage_a(
         "D_points_carry": stage_a["classification_by_policy"]["carry"]["D_points"],
         "D_points_zero": stage_a["classification_by_policy"]["zero"]["D_points"],
     }
+    stage_a["slice_2024"] = {}
+    for cost_label in ("5bp_bridge", "10bp"):
+        stage_a["slice_2024"][cost_label] = {}
+        for policy in ("carry", "zero"):
+            pres = primary_results[(policy, cost_label)]
+            spyres = spy_results[(policy, cost_label)]
+            stage_a["slice_2024"][cost_label][policy] = _calendar_slice_2024(
+                list(pres["daily_dates"]),
+                np.asarray(pres["daily_nav"], dtype=np.float64),
+                np.asarray(spyres["daily_nav"], dtype=np.float64),
+                float(config["portfolio"]["starting_capital"]),
+            )
     write_json(output_dir / "stage_a_summary.json", _jsonify(stage_a))
     # Expose metrics in memory for Stage B without leaking arrays into JSON.
     stage_a["_metrics"] = metrics

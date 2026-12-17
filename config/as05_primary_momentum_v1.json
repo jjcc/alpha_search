@@ -19,6 +19,7 @@
     "adjusted_history_glob": "shared/history/us-stocks-daily-adjusted-*.csv.gz",
     "output_root": "output/as05",
     "report_path": "docs/report_audit_review/AS05_REPORT.md",
+    "legacy_as03_artifacts": "artifacts/alphasearch03/stage_one",
     "sibling_projects": {
       "stockcore": "../stockcore",
       "ema_geometry": "../ema_geometry",
