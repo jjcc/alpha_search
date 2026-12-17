@@ -1,0 +1,35 @@
+{
+  "files": {
+    "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS07_CASES.csv": {
+      "bytes": 67946,
+      "sha256": "7f5370daf921925edae59dd201a118c9d8c97c1dcea5a93fe09f88b1587eee19"
+    },
+    "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS07_DECISIONS.json": {
+      "bytes": 46956,
+      "sha256": "78542d6bd912dc67ed87bb3fb45452387275435d6c8dbcfc8029a528ae521bf0"
+    },
+    "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS07_REPORT.md": {
+      "bytes": 12637,
+      "sha256": "2d1d36c9b40b4b6870926eff00306e49a023e27bdf8f8f379ba93e9a621d1fdc"
+    },
+    "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS07_SUMMARY.csv": {
+      "bytes": 10843,
+      "sha256": "32a7d729ae1fe3920445f2c94aa8f77bb0d005a0fe2f29205f3498946e19f194"
+    },
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as07/as07_v1_20261217/artifacts_manifest.json": {
+      "bytes": 3206,
+      "sha256": "0be055ab6eae4c54453ba2febf9b507b164edf30451e0088d3980791872b82f2"
+    },
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as07/as07_v1_20261217/decisions.json": {
+      "bytes": 46956,
+      "sha256": "78542d6bd912dc67ed87bb3fb45452387275435d6c8dbcfc8029a528ae521bf0"
+    },
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as07/as07_v1_20261217/summary.json": {
+      "bytes": 98516,
+      "sha256": "a2c167c7d28147b3087246622f9aee63f8d08c18906a538c9c8b7adb11ad4230"
+    }
+  },
+  "generated_at": "2026-12-17T02:12:11.918681+00:00",
+  "run_id": "as07_v1_20261217",
+  "study_id": "AS07"
+}

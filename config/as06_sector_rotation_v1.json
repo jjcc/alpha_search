@@ -1,0 +1,73 @@
+{
+  "study_id": "AS06",
+  "config_version": "v1",
+  "frozen_at": "2026-12-17",
+  "seed": 20263903,
+  "base_config": "config/as05_primary_momentum_v1.json",
+  "paths": {
+    "output_root": "output/as06",
+    "report_path": "docs/report_audit_review/AS06_REPORT.md",
+    "summary_csv_path": "docs/report_audit_review/AS06_SUMMARY.csv",
+    "decisions_path": "docs/report_audit_review/AS06_DECISIONS.json",
+    "checksums_path": "docs/report_audit_review/AS06_CHECKSUMS.json"
+  },
+  "sectors": ["XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"],
+  "benchmark": "SPY",
+  "dates": {
+    "warmup_start": "2020-01-02",
+    "first_entry_open": "2021-01-04",
+    "end": "2026-12-14"
+  },
+  "signal": {
+    "lookback_sessions": 126,
+    "top_n": 3,
+    "score": "total_return_index[t] / total_return_index[t-126] - 1",
+    "tie_break": "ascending ticker",
+    "completed_month_end_only": true
+  },
+  "portfolio": {
+    "starting_capital": 100000.0,
+    "fractional_shares": true,
+    "long_only": true,
+    "leverage": 0.0,
+    "target_weight": "equal across selected sectors",
+    "rebalance": "next_regular_open",
+    "sale_proceeds_usable_same_open": true,
+    "purchases_scale_pro_rata_to_remaining_cash_after_fees": true,
+    "dividend_entitlement": "existing holders on ex-date; spendable cash on pay date; receivables cannot fund purchases before pay date",
+    "terminal_accounting": "liquidate at final close; include terminal receivables separately"
+  },
+  "costs_bps_per_side": {"zero": 0.0, "primary": 10.0, "stress": 25.0},
+  "account_variants": [
+    "primary_rotation",
+    "equal_sectors",
+    "spy_single_purchase",
+    "spy_dividend_reinvested_10bp"
+  ],
+  "diagnostics": {
+    "only_if_survives_archive_early": true,
+    "neighbor_sizes": [2, 4],
+    "delayed_buy_sessions": 1,
+    "random_paths": 500,
+    "random_seed": 20263903,
+    "random_start_holdings": 3,
+    "bootstrap_seed": 20263903
+  },
+  "decision_rules": {
+    "archive_early_at_10bp": {
+      "net_cagr_le": 0.0,
+      "gap_points_lt": -2.0,
+      "gap_le_zero_and_drawdown_points_ge_zero": true
+    },
+    "review_candidate": {
+      "min_gap_points": 2.0,
+      "gap_gt_drawdown_ratio_times_max_drawdown": 0.5,
+      "must_beat_equal_sectors_10bp": true,
+      "must_beat_spy_25bp": true,
+      "must_beat_spy_delayed_buys": true,
+      "must_retain_positive_best_year_excluded_advantage": true,
+      "must_exceed_random_net_95th_percentile": true,
+      "must_have_neighbor_size_beat_spy": true
+    }
+  }
+}

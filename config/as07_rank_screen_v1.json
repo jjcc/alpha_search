@@ -1,0 +1,55 @@
+{
+  "study_id": "AS07",
+  "config_version": "v1",
+  "frozen_at": "2026-12-17",
+  "seed": 20263903,
+  "bootstrap_seed": 20263903,
+  "bootstrap_draws": 2000,
+  "bootstrap_block_months": 6,
+  "base_config": "config/as05_primary_momentum_v1.json",
+  "as05_run_dir": "output/as05/as05_v1_20261216",
+  "rules": ["M12", "M6", "REV", "LOWVOL", "PULLBACK", "LIQUID"],
+  "dates": {
+    "warmup_start": "2020-01-02",
+    "first_entry_open": "2021-01-04",
+    "end": "2026-12-14"
+  },
+  "signal": {
+    "portfolio_size": 100,
+    "lowvol_return_window": 63,
+    "require_eligible_population_only": true,
+    "tie_break": "original AS05 ordering (descending score, ascending stable_id, ascending asset_id)"
+  },
+  "portfolio": {
+    "starting_capital": 100000.0,
+    "equal_slot_dollars_including_entry_cost": 1000.0,
+    "fractional_shares": true,
+    "leverage": 0.0,
+    "interest": 0.0,
+    "entry": "first regular open after completed month-end signal",
+    "exit": "following rebalance open, or final close for partial interval",
+    "missing_entry": "cash remains uninvested",
+    "missing_exit_base": "last valid split-consistent close strictly before intended opening exit; no exit fee",
+    "missing_exit_stress": "remaining equity claim valued at zero; preserve known cash flows",
+    "monthly_reset_does_not_compound_fictional_proceeds": true
+  },
+  "costs_bps_per_side": {"zero": 0.0, "primary": 10.0, "stress": 25.0},
+  "decision": {
+    "use_complete_months": true,
+    "min_mean_excess_vs_continuous_spy_bp_10bp": 20.0,
+    "require_positive_excess_subperiods": true,
+    "require_positive_excess_25bp": true,
+    "require_positive_vs_m12_10bp": true,
+    "require_positive_excess_after_best_year_removed": true,
+    "require_under_both_exit_valuations": true,
+    "data_sensitive_if_sign_changes_under_stress": true
+  },
+  "paths": {
+    "output_root": "output/as07",
+    "report_path": "docs/report_audit_review/AS07_REPORT.md",
+    "summary_csv_path": "docs/report_audit_review/AS07_SUMMARY.csv",
+    "cases_csv_path": "docs/report_audit_review/AS07_CASES.csv",
+    "decisions_path": "docs/report_audit_review/AS07_DECISIONS.json",
+    "checksums_path": "docs/report_audit_review/AS07_CHECKSUMS.json"
+  }
+}
