@@ -1,0 +1,74 @@
+{
+  "study_id": "AS_BASE_VERIFY_01",
+  "verification_version": "v1",
+  "frozen_at": "2026-12-17",
+  "seed": 20263903,
+  "paths": {
+    "output_root": "output/base_verify_01",
+    "docs_dir": "docs/report_audit_review",
+    "as05r_run_dir": "output/as05r/as05r_v1_20261217",
+    "as05r_config": "config/as05r_settlement_v1.json",
+    "as06_config": "config/as06_sector_rotation_v1.json",
+    "batch_config": "config/as08_20_batch_v1.json",
+    "batch_run_id": "as08_20_v2_20261217",
+    "as17_run_dir": "output/as17/as08_20_v2_20261217_as17",
+    "as19_run_dir": "output/as19/as08_20_v2_20261217_as19",
+    "as20_run_dir": "output/as20/as08_20_v2_20261217_as20",
+    "spy_run_dir": "output/as05r/as05r_v1_20261217",
+    "bar_dir": "/mnt/nas_share/dev/data/shared/eroya_parquet/us-stocks-day-aggs",
+    "reference_dir": "/mnt/nas_share/dev/data/shared/eroya_reference",
+    "splits": "/mnt/nas_share/dev/data/shared/eroya_reference/splits.parquet",
+    "dividends": "/mnt/nas_share/dev/data/shared/eroya_reference/dividends.parquet",
+    "sec_facts_dir": "/mnt/nas_share/dev/data/shared/sec/facts/20261207",
+    "sec_submissions_dir": "/mnt/nas_share/dev/data/shared/sec/edgar_submissions_20260912",
+    "minute_dir": "/mnt/nas_share/dev/data/shared/eroya_parquet/us-stocks-minute-aggs"
+  },
+  "dates": {
+    "warmup_start": "2020-01-02",
+    "first_entry_open": "2021-01-04",
+    "end": "2026-12-14"
+  },
+  "etf": {
+    "benchmark": "SPY",
+    "sectors": ["XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"],
+    "starting_capital": 100000.0,
+    "costs_bps_per_side": [0.0, 10.0, 25.0],
+    "primary_cost_bps": 10.0,
+    "as19_enter_lookback": 126,
+    "as19_exit_lookback": 63,
+    "as17_lookback_sessions": 63,
+    "as17_reference_rotation_lookback": 126,
+    "as17_top_n": 3
+  },
+  "reconciliation_targets": {
+    "SPY_10bp_ending_nav": 195733.18,
+    "AS19_10bp_ending_nav": 186415.75,
+    "AS17_persistent_top3_63d_10bp_ending_nav": 204359.03,
+    "AS17_persistent_top3_63d_10bp_reported_cagr": 0.1278,
+    "AS17_persistent_top3_63d_10bp_reported_max_drawdown_abs": 0.1889,
+    "AS20_original_10bp_ending_nav": 179405.26,
+    "AS20_equal_coverage_original_10bp_ending_nav": 146062.91
+  },
+  "as20": {
+    "max_fiscal_quarter_age_days": 180,
+    "min_valid_names": 500,
+    "min_coverage": 0.50,
+    "portfolio_size": 100,
+    "weight_per_name": 0.01,
+    "primary_cost_bps": 10.0,
+    "costs_bps_per_side": [0.0, 10.0, 25.0],
+    "cutoff": "strictly_before_previous_exchange_session_actual_regular_close",
+    "early_close_local_time": "13:00",
+    "regular_close_local_time": "16:00"
+  },
+  "decisions": {
+    "scope": "bounded offline verification only",
+    "no_new_signals": true,
+    "no_optimization": true,
+    "no_higher_order_filters": true,
+    "no_live_changes": true,
+    "no_new_sources": true,
+    "no_endpoint_extension": true,
+    "pre_2020_policy": "report unavailable honestly if local ETF history lacks pre-2020 warmup"
+  }
+}
