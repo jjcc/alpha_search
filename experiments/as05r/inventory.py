@@ -534,7 +534,9 @@ def summarize_cases(rows: list[dict[str, Any]], frozen_cases: list[dict[str, Any
         cls = r.get("event_class") or "unclassified"
         c = by_cause.setdefault(cls, {
             "event_class": cls, "cases": 0, "ending_cases": 0, "ending_claim_frozen_cases": 0,
+            "unresolved_ending_claim_frozen_cases": 0,
             "ending_economic_value": 0.0, "ending_claim_frozen_economic_value": 0.0,
+            "unresolved_ending_claim_frozen_economic_value": 0.0,
             "locked_dollar_days": 0.0, "value_days": 0.0, "stale_days": 0, "reserved_slot_days": 0,
         })
         c["cases"] += 1
@@ -548,13 +550,38 @@ def summarize_cases(rows: list[dict[str, Any]], frozen_cases: list[dict[str, Any
         if r.get("ending_claim_frozen_as05"):
             c["ending_claim_frozen_cases"] += 1
             c["ending_claim_frozen_economic_value"] += float(r.get("economic_value") or 0.0)
+            if r.get("status") != "resolved_by_verified_continuity":
+                c["unresolved_ending_claim_frozen_cases"] += 1
+                c["unresolved_ending_claim_frozen_economic_value"] += float(r.get("economic_value") or 0.0)
     causes = sorted(by_cause.values(), key=lambda x: (-x["locked_dollar_days"], x["event_class"]))
     frozen_case_count = len(frozen_cases)
-    frozen_ending = [c for c in frozen_cases if c.get("ending_case")]
+    frozen_ending = [c for c in frozen_cases if c.get("ending_claim_frozen_as05")]
+    frozen_assets = {c.get("old_ticker") for c in frozen_cases}
+    frozen_ending_assets = {c.get("old_ticker") for c in frozen_ending}
+    frozen_unresolved_ending = [c for c in frozen_ending if c.get("status") != "resolved_by_verified_continuity"]
+    def _val(c: Mapping[str, Any], key: str, default: float = 0.0) -> float:
+        v = c.get(key)
+        if v is None:
+            return default
+        return float(v)
     return {
         "frozen_case_count": frozen_case_count,
         "frozen_ending_count": len(frozen_ending),
-        "frozen_ending_economic_value": float(sum(float(c.get("end_value", 0.0)) for c in frozen_ending)),
+        "frozen_unique_assets": len(frozen_assets),
+        "frozen_ending_unique_assets": len(frozen_ending_assets),
+        "frozen_resumed_case_count": sum(1 for c in frozen_cases if not c.get("ending_claim_frozen_as05")),
+        "frozen_unresolved_ending_count": len(frozen_unresolved_ending),
+        "frozen_unresolved_ending_economic_value": float(sum(_val(c, "economic_value") for c in frozen_unresolved_ending)),
+        "frozen_total_stale_days": int(sum(int(c.get("stale_days", 0)) for c in frozen_cases)),
+        "frozen_total_reserved_slot_days": int(sum(int(c.get("reserved_slot_days", 0)) for c in frozen_cases)),
+        "frozen_total_locked_dollar_days": float(sum(_val(c, "locked_dollar_days") for c in frozen_cases)),
+        "frozen_total_value_days": float(sum(_val(c, "value_days") for c in frozen_cases)),
+        "frozen_longest_age_sessions": max((int(c.get("longest_age_sessions") or c.get("max_age_sessions") or 0) for c in frozen_cases), default=0),
+        "frozen_cases_with_first_missed_exit": int(sum(1 for c in frozen_cases if c.get("first_missed_exit") or c.get("first_missed_exit_date"))),
+        "frozen_excluded_replacement_targets": int(sum(int(c.get("excluded_replacement_targets", 0)) for c in frozen_cases)),
+        "cases_with_raw_bars_on_missing_dates": int(sum(1 for c in rows if c.get("raw_bars_on_missing_dates"))),
+        "cases_with_raw_rows_after_end": int(sum(1 for c in rows if int(c.get("raw_rows_after_end") or 0) > 0)),
+        "frozen_ending_economic_value": float(sum(_val(c, "economic_value") for c in frozen_ending)),
         "frozen_stale_log_rows": int(frozen_stats.get("logged_stale_mark_rows", 0)),
         "frozen_stale_unique": int(frozen_stats.get("logged_stale_mark_rows", 0)),
         "frozen_missing_close_days": int(frozen_stats.get("daily_missing_close_days", 0)),
@@ -616,6 +643,9 @@ def compact_case_rows(cases: list[dict[str, Any]], config: Mapping[str, Any]) ->
             "confidence": c.get("confidence"),
             "status": c.get("status"),
             "reason": c.get("reason"),
+            "raw_bars_on_missing_dates": bool(c.get("raw_bars_on_missing_dates", False)),
+            "raw_last_bar": str(c.get("raw_last_bar")) if c.get("raw_last_bar") else None,
+            "raw_rows_after_end": int(c.get("raw_rows_after_end") or 0),
         })
     rows.sort(key=lambda r: (-r["locked_dollar_days"], r["old_ticker"], r["affected_start"]))
     for i, r in enumerate(rows, 1):

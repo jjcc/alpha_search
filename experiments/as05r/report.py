@@ -93,7 +93,7 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
         def delta(key: str, scale: float = 1.0):
             if prev.get(key) is None or cur.get(key) is None:
                 return "n/a"
-            return float(cur[key]) - float(prev[key])
+            return (float(cur[key]) - float(prev[key])) * float(scale)
         lines.append(
             f"| {prev_id} → {cur_id} | {_money(delta('ending_nav'))} | {_pp(delta('cagr', 100))} | {_pp(delta('max_drawdown_signed', 100))} | "
             f"{_pp(delta('mean_tradable_exposure', 100))} | {_pp(delta('mean_idle_cash_fraction', 100))} | {_pp(delta('mean_locked_exposure', 100))} | "
@@ -154,16 +154,38 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     lines.append("## Cause table and residual uncertainty")
     lines.append("")
     causes = inventory.get("causes") or []
-    lines.append("| Cause | Cases | Ending cases | Ending economic value | Locked dollar-days | Stale days | Reserved slot-days |")
-    lines.append("|---|---:|---:|---:|---:|---:|---:|")
+    lines.append("| Cause | Cases | Ending cases | Frozen ending claims | Unresolved frozen ending | Ending economic value | Locked dollar-days | Stale days | Reserved slot-days |")
+    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     for c in causes:
-        lines.append(f"| {c.get('event_class')} | {c.get('cases')} | {c.get('ending_cases')} | {_money(c.get('ending_economic_value'))} | {_money(c.get('locked_dollar_days'))} | {c.get('stale_days')} | {c.get('reserved_slot_days')} |")
+        lines.append(
+            f"| {c.get('event_class')} | {c.get('cases')} | {c.get('ending_cases')} | {c.get('ending_claim_frozen_cases')} | "
+            f"{c.get('unresolved_ending_claim_frozen_cases', 0)} ({_money(c.get('unresolved_ending_claim_frozen_economic_value'))}) | "
+            f"{_money(c.get('ending_economic_value'))} | {_money(c.get('locked_dollar_days'))} | {c.get('stale_days')} | {c.get('reserved_slot_days')} |"
+        )
     lines.append("")
-    lines.append(f"- Frozen AS05 interruptions: {inventory.get('frozen_case_count')} unique cases ({inventory.get('frozen_ending_count')} ending claims); stale-mark observations reconciled: {inventory.get('frozen_stale_log_rows')} (unique asset-sessions {inventory.get('frozen_stale_unique')}); daily missing-close held days {inventory.get('frozen_missing_close_days')}.")
-    lines.append(f"- Combined unique cases across frozen and corrected paths: {inventory.get('combined_case_count')}; additional corrected-path cases: {inventory.get('additional_corrected_case_count')}.")
+    lines.append(
+        f"- Frozen AS05 interruptions: {inventory.get('frozen_case_count')} unique cases across {inventory.get('frozen_unique_assets')} assets "
+        f"({inventory.get('frozen_ending_count')} ending claims on {inventory.get('frozen_ending_unique_assets')} assets; "
+        f"{inventory.get('frozen_resumed_case_count')} resumed cases). Stale-mark log observations reconciled: {inventory.get('frozen_stale_log_rows')} "
+        f"(unique asset-sessions {inventory.get('frozen_stale_unique')}); daily missing-close held days {inventory.get('frozen_missing_close_days')}; "
+        f"missing-open held days {inventory.get('frozen_missing_open_days')}; reserved slot-days {inventory.get('frozen_total_reserved_slot_days')}; "
+        f"locked dollar-days/value-days {_money(inventory.get('frozen_total_locked_dollar_days'))}; longest age {inventory.get('frozen_longest_age_sessions')} sessions; "
+        f"cases with a first missed exit {inventory.get('frozen_cases_with_first_missed_exit')}; excluded replacement target occurrences "
+        f"{inventory.get('frozen_excluded_replacement_targets')}."
+    )
+    lines.append(
+        f"- Combined unique cases across frozen and corrected paths: {inventory.get('combined_case_count')} across {inventory.get('unique_assets')} assets; "
+        f"additional corrected-path cases: {inventory.get('additional_corrected_case_count')}; combined stale days {inventory.get('total_stale_days')}; "
+        f"reserved slot-days {inventory.get('total_reserved_slot_days')}; locked dollar-days/value-days {_money(inventory.get('total_locked_dollar_days'))}; "
+        f"longest age {inventory.get('longest_age_sessions')} sessions; cases with first missed exit {inventory.get('cases_with_first_missed_exit')}; "
+        f"cases with excluded replacement targets {inventory.get('cases_with_excluded_replacements')}; cases with raw bars present on missing dates "
+        f"{inventory.get('cases_with_raw_bars_on_missing_dates')}; cases with raw rows after end {inventory.get('cases_with_raw_rows_after_end')}."
+    )
     lines.append(f"- Unresolved ending mark: {_money(decisions.get('ending_unresolved_value'))} / NAV {_pct(decisions.get('ending_unresolved_fraction_of_nav'))} (claims-only fraction {_pct(decisions.get('ending_unresolved_claims_fraction_of_nav'))}); mean unresolved exposure {_pct(decisions.get('mean_unresolved_exposure'))}. Frozen audit tolerances: 1% ending and 1% mean unresolved exposure.")
     lines.append(f"- Stage A classifications: corrected carry **{decisions.get('carry_classification')}**, fixed-order stress **{decisions.get('stress_classification')}**, isolate diagnostic **{decisions.get('diagnostic_isolate_classification')}**, settlement diagnostic **{decisions.get('diagnostic_settlement_classification')}**.")
-    lines.append(f"- Reconciliation passed: {_pct(100.0 if decisions.get('reconciliation_passed') else 0.0, 0)}; unverified terminal claims remain: {decisions.get('unverified_terminal_claims_remain')}.")
+    lines.append(f"- Reconciliation passed: {'yes' if decisions.get('reconciliation_passed') else 'NO'}; unverified terminal claims remain: {decisions.get('unverified_terminal_claims_remain')}.")
+    lines.append(f"- Ending classification of corrected primary: cash {_money(carry_m.get('ending_cash'))}; receivables {_money(carry_m.get('ending_receivables'))}; tradable equities {_money(carry_m.get('ending_tradable_equities'))}; suspended equities {_money(carry_m.get('ending_suspended_equities'))}; unresolved claims {_money(carry_m.get('ending_unresolved_claims'))}; sum equals ending NAV {_money(carry_m.get('ending_nav'))}.")
+    lines.append(f"- Split stale-mark reciprocal adjustments in corrected primary: {int(carry_m.get('split_stale_mark_adjustments', 0))} held-position events; daily tradability is classified separately from reserved slots (mean reserved slots {_num(carry_m.get('mean_reserved_slots'), 2)}).")
     miss = decisions.get("smallest_missing_evidence") or {}
     if miss:
         lines.append(f"- Smallest missing source/event set by affected dollar-days: {miss.get('description')} ({miss.get('ending_cases')} ending cases, {_money(miss.get('ending_economic_value'))} ending mark, {_money(miss.get('locked_dollar_days'))} locked dollar-days; top cases {miss.get('top_cases')}).")
@@ -178,6 +200,9 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     lines.append(f"- Frozen AS05 reconciliation to report within ${rec.get('tolerance_usd')}: passed **{rec.get('passed')}**; carry/spy/zero/zero-spy ending NAVs {_money(rec.get('carry_primary_10bp'))} / {_money(rec.get('carry_spy_10bp'))} / {_money(rec.get('zero_primary_10bp'))} / {_money(rec.get('zero_spy_10bp'))}; ending claims {rec.get('ending_claim_count')} summing {_money(rec.get('ending_claim_carry_value'))}; stale-mark log rows {rec.get('stale_mark_log_rows')} (unique {rec.get('stale_mark_unique_asset_sessions')}).")
     ident = summary.get("corrected_identity") or {}
     lines.append(f"- Corrected identity build: {ident.get('segments')} dated segments → {ident.get('econ_assets')} economic assets; verified continuity links {ident.get('continuity_links')}; rejected links {ident.get('rejected_links_total')} by reason {ident.get('rejected_link_reasons')}; ambiguous split tickers {ident.get('split_ambiguous_tickers')}; original-asset mapping duplicates {ident.get('mapping_duplicates')} / unmapped orders {ident.get('mapping_unmapped')}.")
+    elig = ident.get("eligibility_253_session_correction") or {}
+    if elig and "error" not in elig:
+        lines.append(f"- 253-session eligibility comparison on {elig.get('signal_dates_compared')} signal dates: frozen mean {_num(elig.get('frozen_mean_eligible'), 1)} vs corrected {_num(elig.get('corrected_mean_eligible'), 1)}; common name-dates {elig.get('common_name_dates')}, added {elig.get('added_name_dates')}, removed {elig.get('removed_name_dates')} (unique economic assets added {elig.get('added_unique_economic_assets')}, removed {elig.get('removed_unique_economic_assets')}).")
     spyrec = attribution.get("spy_reconciliation") or {}
     lines.append(f"- SPY unchanged reconciliation (max abs daily NAV difference by cost): { {k: round(float(v.get('max_abs_difference') or 0.0), 8) for k, v in spyrec.items()} }; all within $0.01: {all(bool(v.get('passed')) for v in spyrec.values())}.")
     ledger = validation.get("corrected_ledger_replay") or {}

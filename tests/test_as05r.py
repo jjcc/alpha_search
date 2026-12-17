@@ -10,7 +10,7 @@ import polars as pl
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from experiments.as05r.audit_fixtures import audit as supplied_audit
-from experiments.as05r.data import Segment, build_segments, verified_continuity_links
+from experiments.as05r.data import Segment, build_segments, compute_signal_features, verified_continuity_links
 from experiments.as05r.inventory import enumerate_run_cases, replay_positions_correct
 from experiments.as05r.portfolio import (
     DividendEvent,
@@ -318,3 +318,23 @@ def test_future_data_invariance_orders_cash_holdings():
     p1, _ = replay_positions_correct(base, r1["fills_df"], r1["actions_df"], start_session=1, end_session=6)
     p2, _ = replay_positions_correct(alt, r2["fills_df"], r2["actions_df"], start_session=1, end_session=6)
     assert p1[:3] == p2[:3]
+
+
+def test_future_price_change_does_not_alter_earlier_candidate_ranks():
+    # Causal feature window ending at t; any change after t must leave features/rank unchanged.
+    n_assets, n_sessions = 12, 280
+    rng = np.random.default_rng(7)
+    closes = 50.0 * np.cumprod(1.0 + rng.normal(0.0002, 0.012, size=(n_assets, n_sessions)), axis=1)
+    volumes = np.full((n_assets, n_sessions), 2_000_000.0)
+    split = np.ones_like(closes)
+    assets = np.arange(n_assets)
+    t = 265
+    f1 = compute_signal_features(closes, volumes, split, assets, t)
+    alt = closes.copy()
+    alt[:, t + 1 :] *= 3.0
+    f2 = compute_signal_features(alt, volumes, split, assets, t)
+    for key in ("mom_12_1", "mom_6_1", "return_21", "return_63", "return_126", "avg_dollar_volume_20d"):
+        np.testing.assert_array_equal(f1[key], f2[key])
+    order1 = sorted(range(n_assets), key=lambda i: (-f1["mom_12_1"][i], i))
+    order2 = sorted(range(n_assets), key=lambda i: (-f2["mom_12_1"][i], i))
+    assert order1 == order2

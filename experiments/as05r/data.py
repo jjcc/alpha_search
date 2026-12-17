@@ -495,6 +495,45 @@ def _match_splits_dividends_actions(
     }
 
 
+def compute_signal_features(
+    closes: np.ndarray, volumes: np.ndarray, split_factor: np.ndarray,
+    assets: np.ndarray, t: int, *,
+    lookback: int = 252, skip: int = 21, mom6_lookback: int = 126, adv_sessions: int = 20,
+) -> dict[str, np.ndarray]:
+    """Causal close/volume features for one signal session using only columns <= t."""
+    assets = np.asarray(assets, dtype=np.int64)
+    n = len(assets)
+    hist = closes[assets, t - lookback : t + 1]
+    has_history = np.isfinite(hist).all(axis=1) & (hist > 0).all(axis=1)
+    w20 = closes[assets, t - adv_sessions + 1 : t + 1]
+    v20 = volumes[assets, t - adv_sessions + 1 : t + 1]
+    adv_ok = np.isfinite(w20).all(axis=1) & np.isfinite(v20).all(axis=1) & (w20 > 0).all(axis=1) & (v20 >= 0).all(axis=1)
+    adv20 = np.full(n, np.nan, dtype=np.float64)
+    if adv_ok.any():
+        adv20[adv_ok] = np.mean(w20[adv_ok] * v20[adv_ok], axis=1)
+    close_t = closes[assets, t]
+    vol_t = volumes[assets, t]
+    def adj(offset: int) -> np.ndarray:
+        j = t - offset
+        return closes[assets, j] * split_factor[assets, j]
+    adj_t, adj_21, adj_252 = adj(0), adj(skip), adj(lookback)
+    adj_126 = adj(int(mom6_lookback))
+    adj_63 = adj(63)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mom_12_1 = adj_21 / adj_252 - 1.0
+        mom_6_1 = adj_21 / adj_126 - 1.0
+        return_21 = adj_t / adj_21 - 1.0
+        return_63 = adj_t / adj_63 - 1.0
+        return_126 = adj_t / adj_126 - 1.0
+    features_ok = np.isfinite(mom_12_1) & np.isfinite(mom_6_1) & np.isfinite(return_21) & np.isfinite(return_63) & np.isfinite(return_126)
+    return {
+        "has_253_history": has_history, "avg_dollar_volume_20d": adv20,
+        "adv_20_available": adv_ok, "close_raw": close_t, "volume_raw": vol_t,
+        "mom_12_1": mom_12_1, "mom_6_1": mom_6_1, "return_21": return_21,
+        "return_63": return_63, "return_126": return_126, "features_ok": features_ok,
+    }
+
+
 def verified_continuity_links(segments: list[Segment], sessions: list[date]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], UnionFind]:
     """Union segments only under the frozen verified same-share-class rules."""
     T = len(sessions)
@@ -803,48 +842,18 @@ def build_corrected_dataset(
             continue
         rows = snap.unique(subset=["asset_id"], keep="first", maintain_order=True)
         assets = rows["asset_id"].to_numpy().astype(np.int64)
-        n = len(assets)
-        hist = closes[assets, t - lookback : t + 1]
-        has_history = np.isfinite(hist).all(axis=1) & (hist > 0).all(axis=1)
-        w20 = closes[assets, t - adv_n + 1 : t + 1]
-        v20 = volumes[assets, t - adv_n + 1 : t + 1]
-        adv_ok = np.isfinite(w20).all(axis=1) & np.isfinite(v20).all(axis=1) & (w20 > 0).all(axis=1) & (v20 >= 0).all(axis=1)
-        adv20 = np.full(n, np.nan, dtype=np.float64)
-        if adv_ok.any():
-            adv20[adv_ok] = np.mean(w20[adv_ok] * v20[adv_ok], axis=1)
-        close_t = closes[assets, t]
-        vol_t = volumes[assets, t]
-
-        def adj(offset: int) -> np.ndarray:
-            j = t - offset
-            return closes[assets, j] * split_factor[assets, j]
-
-        adj_t, adj_21, adj_252 = adj(0), adj(skip), adj(lookback)
-        adj_126 = adj(int(config["signal"]["mom6_lookback_sessions"]))
-        adj_63 = adj(63)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            mom_12_1 = adj_21 / adj_252 - 1.0
-            mom_6_1 = adj_21 / adj_126 - 1.0
-            return_21 = adj_t / adj_21 - 1.0
-            return_63 = adj_t / adj_63 - 1.0
-            return_126 = adj_t / adj_126 - 1.0
-        features_ok = np.isfinite(mom_12_1) & np.isfinite(mom_6_1) & np.isfinite(return_21) & np.isfinite(return_63) & np.isfinite(return_126)
+        feats = compute_signal_features(
+            closes, volumes, split_factor, assets, t,
+            lookback=lookback, skip=skip,
+            mom6_lookback=int(config["signal"]["mom6_lookback_sessions"]),
+            adv_sessions=adv_n,
+        )
         base = rows.select(
             "ticker", "asset_id", "segment_id", "share_class_figi", "cik", "name",
             "security_type", "primary_exchange", "is_when_issued", "as_of_date",
         ).with_columns(
             pl.lit(signal_date).alias("signal_date"),
-            pl.Series("close_raw", close_t),
-            pl.Series("volume_raw", vol_t),
-            pl.Series("avg_dollar_volume_20d", adv20),
-            pl.Series("mom_12_1", mom_12_1),
-            pl.Series("mom_6_1", mom_6_1),
-            pl.Series("return_21", return_21),
-            pl.Series("return_63", return_63),
-            pl.Series("return_126", return_126),
-            pl.Series("has_253_history", has_history),
-            pl.Series("adv_20_available", adv_ok),
-            pl.Series("features_ok", features_ok),
+            *[pl.Series(k, v) for k, v in feats.items()],
         )
         base = base.with_columns(
             pl.col("share_class_figi").fill_null(pl.concat_str([pl.lit("T:"), pl.col("ticker")])).alias("stable_id"),

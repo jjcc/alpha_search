@@ -283,7 +283,8 @@ def compute_frozen_row1_metrics(
     unresolved_series = prim["unresolved_value"].to_numpy().astype(float)
     base["mean_unresolved_exposure"] = float(np.mean(unresolved_series / np.where(np.abs(nav) > 1e-12, nav, 1.0)))
     base["ending_unresolved_value"] = float(unresolved_series[-1])
-    base["ending_unresolved_fraction_of_nav"] = float(unresolved_series[-1] / nav[-1]) if abs(nav[-1]) > 1e-12 else None
+    base["unresolved_ending_fraction_of_nav"] = float(unresolved_series[-1] / nav[-1]) if abs(nav[-1]) > 1e-12 else None
+    base["ending_unresolved_claims_fraction_of_nav"] = base["unresolved_ending_fraction_of_nav"]
     base["annual_gross_traded_notional_over_mean_nav"] = p.get("annual_gross_traded_notional_over_mean_nav", {})
     base["mean_annual_turnover"] = float(np.mean(list(base["annual_gross_traded_notional_over_mean_nav"].values()))) if base["annual_gross_traded_notional_over_mean_nav"] else 0.0
     base["frozen_summary_metrics"] = {"primary": p, "spy": s}

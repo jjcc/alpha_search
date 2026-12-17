@@ -431,8 +431,12 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
                 cases_doc_path = resolve_path(config, "cases_csv_path")
                 cases_doc_path.parent.mkdir(parents=True, exist_ok=True)
                 cases_doc_path.write_text(csv_text)
+                frozen_rows = [
+                    r for r in case_rows
+                    if "row1_frozen_carry" in str(r.get("runs_observed", "")).split(",")
+                ]
                 inventory_summary = summarize_cases(
-                    case_rows, frozen_cases,
+                    case_rows, frozen_rows,
                     {
                         "logged_stale_mark_rows": frozen_inventory["logged_stale_mark_rows"],
                         "daily_missing_close_days": frozen_inventory["daily_missing_close_days"],
@@ -539,18 +543,28 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
                 ).sort("locked_dd", descending=True)
                 top = grp.row(0, named=True) if grp.height else None
                 if top:
-                    # Top cases by locked dollar-days for the leading missing class (or all unresolved).
+                    # Top cases by locked dollar-days across all unresolved frozen ending claims.
                     top_cases = unf.sort("locked_dollar_days", descending=True).head(10)["old_ticker"].to_list()
+                    total_ending_value = float(unf["economic_value"].sum())
+                    total_locked_dd = float(unf["locked_dollar_days"].sum())
                     smallest_missing = {
-                        "description": f"documented terminal consideration/payment terms for {top['event_class']} events (and repeated acquisition/delisting terms)",
+                        "description": (
+                            f"documented terminal consideration/payment terms and continuity evidence for {unf.height} unresolved frozen ending claims "
+                            f"(${total_ending_value:,.2f} ending mark; ${total_locked_dd:,.2f} locked dollar-days); leading source gap is "
+                            f"{top['event_class']} ({int(top['n'])} cases, ${float(top['locked_dd']):,.2f} locked dollar-days)"
+                        ),
+                        "leading_event_class": top["event_class"],
+                        "leading_event_class_ending_cases": int(top["n"]),
+                        "leading_event_class_ending_economic_value": float(top["ending_value"]),
+                        "leading_event_class_locked_dollar_days": float(top["locked_dd"]),
                         "event_class": top["event_class"],
-                        "ending_cases": int(top["n"]),
-                        "ending_economic_value": float(top["ending_value"]),
-                        "locked_dollar_days": float(top["locked_dd"]),
+                        "ending_cases": int(unf.height),
+                        "ending_economic_value": total_ending_value,
+                        "locked_dollar_days": total_locked_dd,
                         "top_cases": top_cases,
                         "all_unresolved_ending_cases": int(unf.height),
-                        "all_unresolved_ending_economic_value": float(unf["economic_value"].sum()),
-                        "all_unresolved_ending_locked_dollar_days": float(unf["locked_dollar_days"].sum()),
+                        "all_unresolved_ending_economic_value": total_ending_value,
+                        "all_unresolved_ending_locked_dollar_days": total_locked_dd,
                     }
         decisions = {
             "decision": decision, "reason": reason,
@@ -603,6 +617,39 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
             "extra_tickers": corrected_data.get("extra_tickers", []),
         }
         identity_summary["segments"] = identity_summary["segments_count"]
+        # Compare frozen and corrected 253-session eligibility around identity breaks, by signal date.
+        try:
+            frozen_candidates = pl.read_parquet(frozen_data["cache_dir"] / "monthly_candidates.parquet")
+            old_to_econ = corrected_data.get("old_to_econ", {})
+            old_elig = frozen_candidates.filter(pl.col("eligible")).with_columns(
+                pl.col("asset_id").replace_strict({int(k): (int(v) if v is not None else -1) for k, v in old_to_econ.items()}, return_dtype=pl.Int32, default=-1).alias("econ_id"),
+                pl.col("signal_date").cast(pl.String).alias("signal_date_str"),
+            ).filter(pl.col("econ_id") >= 0)
+            new_elig = corrected_data["candidates"].filter(pl.col("eligible")).with_columns(
+                pl.col("signal_date").cast(pl.String).alias("signal_date_str"),
+            )
+            added_dates = 0; removed_dates = 0; common_dates = 0
+            old_means = []; new_means = []
+            added_assets = set(); removed_assets = set()
+            for sd in sorted(set(old_elig["signal_date_str"].unique().to_list()) | set(new_elig["signal_date_str"].unique().to_list())):
+                old_set = set(int(x) for x in old_elig.filter(pl.col("signal_date_str") == sd)["econ_id"].unique().to_list())
+                new_set = set(int(x) for x in new_elig.filter(pl.col("signal_date_str") == sd)["asset_id"].unique().to_list())
+                old_means.append(len(old_set)); new_means.append(len(new_set))
+                common_dates += len(old_set & new_set)
+                added_dates += len(new_set - old_set); removed_dates += len(old_set - new_set)
+                added_assets |= (new_set - old_set); removed_assets |= (old_set - new_set)
+            identity_summary["eligibility_253_session_correction"] = {
+                "signal_dates_compared": len(old_means),
+                "frozen_mean_eligible": float(np.mean(old_means)) if old_means else 0.0,
+                "corrected_mean_eligible": float(np.mean(new_means)) if new_means else 0.0,
+                "common_name_dates": int(common_dates),
+                "added_name_dates": int(added_dates),
+                "removed_name_dates": int(removed_dates),
+                "added_unique_economic_assets": len(added_assets),
+                "removed_unique_economic_assets": len(removed_assets),
+            }
+        except Exception as exc:
+            identity_summary["eligibility_253_session_correction"] = {"error": f"{type(exc).__name__}: {exc}"}
         timing = {
             "wall_seconds": float(time.monotonic() - wall_start),
             "peak_rss_mb": float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0),
