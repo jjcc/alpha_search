@@ -1,6 +1,8 @@
 # Alpha Search research index
 
-Updated 2026-12-16 · Offline research · Last reviewed revision 1aa4a47
+Updated 2026-12-16 · Offline research · Last reviewed revision bf19f8c
+
+**Next assignment** — [AS05R settlement and identity audit](../plan_design/AS05R_PLAN.md). The [independent review](../report_audit_review/AS05_AUDIT.md) found that both valuation policies reserve slots indefinitely. Resolve that shared limitation before testing another portfolio on this engine.
 
 **Current decision** — AS05 was executed on 2026-12-16 and returned **ARCHIVE_EARLY** under both unresolved-value assumptions (frozen Stage A early-rejection rule). No base strategy has passed. The AS05 result is recorded in [AS05_REPORT.md](../report_audit_review/AS05_REPORT.md); reopen only with a predeclared change to the rules and new evidence.
 

@@ -1,5 +1,7 @@
 # Alpha Research Factory
 
+**Next on 104** — [AS05R plan](docs/plan_design/AS05R_PLAN.md) and [AS05 audit](docs/report_audit_review/AS05_AUDIT.md). The original AS05 decision stands for the frozen implementation. The economic conclusion remains conditional on settlement and identity coverage.
+
 An offline-only research foundation for discovering and defending cross-sectional equity signals.  It intentionally separates three questions:
 
 1. **Discovery:** can a bounded formula generate an observable predictive signal?
