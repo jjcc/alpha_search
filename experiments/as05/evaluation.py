@@ -549,6 +549,7 @@ def _rolling_12m(dates: list[date], nav: np.ndarray, cells: int = 12) -> list[di
 
 def _drop_best_year(
     dates: list[date], nav_s: np.ndarray, nav_b: np.ndarray, starting_capital: float,
+    sessions: list[date] | None = None,
 ) -> dict[str, Any]:
     years = sorted({d.year for d in dates})
     year_returns = {}
@@ -560,8 +561,21 @@ def _drop_best_year(
         base_b = float(nav_b[idx[0] - 1]) if idx[0] > 0 else starting_capital
         rs = float(nav_s[idx[-1]] / base - 1.0)
         rb = float(nav_b[idx[-1]] / base_b - 1.0)
-        year_returns[year] = {"strategy": rs, "spy": rb, "difference": rs - rb}
-    best_year = max(year_returns, key=lambda y: year_returns[y]["difference"]) if year_returns else None
+        first_d, last_d = dates[idx[0]], dates[idx[-1]]
+        partial = False
+        if year == dates[-1].year and (last_d.month != 12 or last_d.day != 31):
+            partial = True
+        if year == dates[0].year:
+            if sessions is not None:
+                first_global = next((x for x in sessions if x.year == year), first_d)
+                partial = partial or first_d != first_global
+            else:
+                partial = partial or first_d > date(year, 1, 4)
+        year_returns[year] = {
+            "strategy": rs, "spy": rb, "difference": rs - rb, "partial": partial,
+        }
+    eligible_years = [y for y in year_returns if not year_returns[y]["partial"]] or list(year_returns)
+    best_year = max(eligible_years, key=lambda y: year_returns[y]["difference"]) if eligible_years else None
     r_s = np.diff(np.r_[starting_capital, nav_s]) / np.r_[starting_capital, nav_s][:-1]
     r_b = np.diff(np.r_[starting_capital, nav_b]) / np.r_[starting_capital, nav_b][:-1]
     keep = np.array([d.year != best_year for d in dates], dtype=bool)
@@ -729,7 +743,7 @@ def run_stage_b(
         rolling_b_map = {r["end_month"]: r["return"] for r in rolling_b}
         for r in rolling_s:
             r["spy_return"] = rolling_b_map.get(r["end_month"])
-        drop = _drop_best_year(dates, p_nav, s_nav, float(config["portfolio"]["starting_capital"]))
+        drop = _drop_best_year(dates, p_nav, s_nav, float(config["portfolio"]["starting_capital"]), sessions)
         slice_2024 = _calendar_slice_2024(dates, p_nav, s_nav, float(config["portfolio"]["starting_capital"]))
         bootstrap = _block_bootstrap(sessions, dates, p_nav, s_nav, float(config["portfolio"]["starting_capital"]), config)
         stage_b["policies"][policy] = {
@@ -749,7 +763,7 @@ def run_stage_b(
     eligible_by_date = eligible_pool_by_date(panel["candidates"])
     control_count = int(config["stage_b"]["control_count"])
     control_rows: list[dict[str, Any]] = []
-    control_selection_rows: list[dict[str, Any]] = []
+    control_selection_chunks: list[pl.DataFrame] = []
     cost_primary = float(config["costs_bps_per_side"]["primary"])
     cost_zero = float(config["costs_bps_per_side"]["zero"])
     control_dir = output_dir / "controls"
@@ -785,16 +799,29 @@ def run_stage_b(
             row[f"fills_{policy}"] = int(net.get("fills", 0))
             row[f"unresolved_end_{policy}"] = float(net.get("unresolved_value", 0.0))
         control_rows.append(row)
-        for signal_date, assets in ctrl_schedule.items():
-            for rank, a in enumerate(assets, 1):
-                control_selection_rows.append({
-                    "control_id": control_id, "signal_date": signal_date, "rank": rank,
-                    "asset_id": a, "ticker": market.tickers[a],
-                })
+        sel_dates = []
+        sel_ranks = []
+        sel_assets = []
+        sel_tickers = []
+        for signal_date in sorted(ctrl_schedule):
+            for rank, a in enumerate(ctrl_schedule[signal_date], 1):
+                sel_dates.append(signal_date)
+                sel_ranks.append(rank)
+                sel_assets.append(int(a))
+                sel_tickers.append(market.tickers[int(a)])
+        control_selection_chunks.append(pl.DataFrame({
+            "control_id": np.full(len(sel_assets), control_id, dtype=np.int32),
+            "signal_date": pl.Series(sel_dates, dtype=pl.Date),
+            "rank": np.asarray(sel_ranks, dtype=np.int16),
+            "asset_id": np.asarray(sel_assets, dtype=np.int32),
+            "ticker": sel_tickers,
+        }))
     controls_df = pl.DataFrame(control_rows).sort("control_id")
     controls_df.write_parquet(output_dir / "control_returns.parquet", compression="zstd")
-    if control_selection_rows:
-        pl.DataFrame(control_selection_rows).write_parquet(output_dir / "control_selections.parquet", compression="zstd")
+    if control_selection_chunks:
+        pl.concat(control_selection_chunks, how="vertical").write_parquet(
+            output_dir / "control_selections.parquet", compression="zstd"
+        )
     for policy in ("carry", "zero"):
         net_vals = controls_df[f"net_cagr_{policy}"].to_numpy()
         gross_vals = controls_df[f"gross_cagr_{policy}"].to_numpy()

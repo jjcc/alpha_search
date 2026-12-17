@@ -898,6 +898,9 @@ def simulate_portfolio(
             summary[k] = int(v)
         else:
             summary[k] = float(v)
+    intended_delayed = float(summary.get("delayed_intended_buy_notional", 0.0))
+    filled_delayed = float(summary.get("delayed_filled_buy_notional", 0.0))
+    summary["delayed_buy_utilization"] = float(filled_delayed / intended_delayed) if intended_delayed > 0 else None
     if record_details:
         summary["daily_df"] = _frame(daily_rows, DAILY_SCHEMA)
         summary["fills_df"] = _frame(fills, FILL_SCHEMA)
