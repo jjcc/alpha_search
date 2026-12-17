@@ -2,7 +2,11 @@
 
 [AS08–AS20 comparison discoveries](../report_audit_review/AS08_AS20_DISCOVERIES.md) · [AS11R diagnostic](../plan_design/AS11R_PLAN.md). Investigate the gap between average pullback outcomes and the funded portfolio. Correct AS11 and AS13 opportunity measurement before interpreting it.
 
-Updated 2026-12-17 UTC · Offline research · Last reviewed revision d327e1d
+Updated 2026-12-17 UTC · Offline research · Last reviewed revision a9d1019
+
+[AS11R review](../report_audit_review/AS11R_AUDIT.md) — Deprioritize AS11 and AS13. The uptrend advantage reverses on equally weighted matched dates. Preserve the question of whether signal clustering predicts broad rebounds or incremental stock returns.
+
+[Base verification 01 review](../report_audit_review/AS_BASE_VERIFY_01_AUDIT.md) supersedes the earlier AS20 assessment. The initial earnings portfolio selected zero finite scores. Defer AS20. Keep AS19 and the AS17 all-leaders control for independent-history checks alongside AS06 equal sectors. See the [amended prior matrix](AS08_AS20_PRIORS.md).
 
 [AS08–AS20 audit](../report_audit_review/AS08_AS20_AUDIT.md) · [Next verification on 104](../plan_design/AS_BASE_VERIFY_01.md). All thirteen IDs accounted for. Prioritize the AS19 channel and the AS17 persistent top-three comparator. Verify AS20 filing timing and unresolved claims. Keep AS06 equal sectors as a reference. Higher-order value remains untested.
 
