@@ -1,0 +1,128 @@
+{
+  "study_id": "AS05",
+  "config_version": "v1",
+  "frozen_at": "2026-12-16",
+  "seed": 20263903,
+  "control_seed": 20263903,
+  "bootstrap_seed": 20264903,
+  "paths": {
+    "bar_dir": "shared/eroya_parquet/us-stocks-day-aggs",
+    "bar_glob": "shared/eroya_parquet/us-stocks-day-aggs/year=*/data.parquet",
+    "reference_dir": "shared/eroya_reference",
+    "dated_directory": "shared/eroya_reference/dated_directory.parquet",
+    "security_master": "shared/eroya_reference/security_master.parquet",
+    "splits": "shared/eroya_reference/splits.parquet",
+    "dividends": "shared/eroya_reference/dividends.parquet",
+    "corporate_actions": "shared/eroya_reference/corporate_actions.parquet",
+    "adj_factors": "shared/eroya_reference/adj_factors.parquet",
+    "coverage": "shared/eroya_reference/coverage.json",
+    "adjusted_history_glob": "shared/history/us-stocks-daily-adjusted-*.csv.gz",
+    "output_root": "output/as05",
+    "report_path": "docs/report_audit_review/AS05_REPORT.md",
+    "sibling_projects": {
+      "stockcore": "../stockcore",
+      "ema_geometry": "../ema_geometry",
+      "momentum_burst": "../momentum_burst"
+    }
+  },
+  "dates": {
+    "warmup_start": "2020-01-02",
+    "target_start": "2021-01-01",
+    "first_entry_open": "2021-01-04",
+    "end": "2026-12-14"
+  },
+  "universe": {
+    "security_types": ["CS"],
+    "primary_exchanges": ["XNYS", "XNAS"],
+    "exclude_when_issued": true,
+    "one_share_class_per_issuer": true,
+    "exclude_tickers": ["SPY", "QQQ", "IWM"],
+    "issuer_fallback": "stable_id"
+  },
+  "liquidity": {
+    "minimum_raw_close": 5.0,
+    "adv_sessions": 20,
+    "minimum_adv": 10000000.0,
+    "minimum_raw_volume": 300000.0
+  },
+  "signal": {
+    "required_sessions": 253,
+    "skip_sessions": 21,
+    "lookback_sessions": 252,
+    "mom6_lookback_sessions": 126,
+    "multi_horizon_horizons": [21, 63, 126],
+    "score": "close[t-21] / close[t-252] - 1",
+    "uses_split_consistent_prices": true,
+    "dividend_adjusted_signal": false
+  },
+  "portfolio": {
+    "starting_capital": 100000.0,
+    "portfolio_size": 100,
+    "target_weight": 0.01,
+    "weights": "1% per selected name; empty slots cash",
+    "fractional_shares": true,
+    "long_only": true,
+    "leverage": 0.0
+  },
+  "costs_bps_per_side": {
+    "zero": 0.0,
+    "bridge": 5.0,
+    "primary": 10.0,
+    "stress": 25.0
+  },
+  "execution": {
+    "entry": "next_regular_open",
+    "simultaneous_target_weight_rebalance": true,
+    "sale_proceeds_usable_at_open": true,
+    "missing_entry": "idle_cash_until_next_rebalance",
+    "retry_unfilled_mandatory_exits": true,
+    "locked_valuation": "last_valid_mark",
+    "apply_actions_before_orders": true
+  },
+  "benchmark": {
+    "ticker": "SPY",
+    "entry": "first_portfolio_open",
+    "hold_to": "final_close",
+    "include_distributions": true,
+    "use_strategy_cost_bps": true
+  },
+  "gates": {
+    "minimum_full_calendar_years": 4,
+    "archive_if_net_cagr_le": 0.0,
+    "archive_if_gap_lt_points": -2.0,
+    "archive_if_gap_le_zero_and_drawdown_ge_zero": true,
+    "nomination_min_gap_points": 2.0,
+    "nomination_gap_drawdown_ratio": 0.5,
+    "nomination_control_percentile": 0.95,
+    "neighbor_sizes": [50, 150],
+    "nomination_needs_diagnostic_size_beat_spy": true,
+    "min_age_days_for_terminal_event": 0
+  },
+  "stage_b": {
+    "control_count": 200,
+    "control_seed": 20263903,
+    "bootstrap_draws": 2000,
+    "bootstrap_block_months": 6,
+    "rolling_return_months": 12,
+    "diagnostics": [
+      "top50_equal",
+      "top150_equal",
+      "mom_6_1",
+      "multi_horizon"
+    ],
+    "delayed_buy_delay_sessions": 1
+  },
+  "validation": {
+    "expected_bar_start": "2020-01-02",
+    "expected_bar_end": "2026-12-14",
+    "require_unique_ticker_date": true,
+    "require_full_spy_calendar": true,
+    "require_regular_session_timestamps": true,
+    "require_valid_ohlcv": true,
+    "minimum_eligible_names": 500,
+    "minimum_signal_dates": 60,
+    "split_validation_tolerance": 0.35,
+    "split_validation_min_match_fraction": 0.5,
+    "require_zero_ambiguous_action_tickers_in_eligible_universe": false
+  }
+}
