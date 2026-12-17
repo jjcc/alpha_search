@@ -1,0 +1,202 @@
+{
+  "artifacts": [
+    {
+      "bytes": 29546,
+      "label": "run_AS11R_REPORT.md",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/AS11R_REPORT.md",
+      "sha256": "439ae59f7e949a3c81f292bbdd39a1050df364debc8c7f19604b30e2cd0fec57"
+    },
+    {
+      "bytes": 230948,
+      "label": "run_AS11R_SUMMARY.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/AS11R_SUMMARY.csv",
+      "sha256": "6a054c1af5fa0ef37154ebabd772949345bd81bdc231b860ed76d2b8daca97ee"
+    },
+    {
+      "bytes": 1375,
+      "label": "run_as11_control_unresolved_cases.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_control_unresolved_cases.csv",
+      "sha256": "ecc48259166311c84c8e031c668da02615dc9edf7285d91580597628e9f3d692"
+    },
+    {
+      "bytes": 5685,
+      "label": "run_as11_date_paired_comparisons.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_date_paired_comparisons.csv",
+      "sha256": "9e24e459dee483eb120053f191dccdc309deebf84c58925242deefa529e88677"
+    },
+    {
+      "bytes": 58661,
+      "label": "run_as11_date_partitions.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_date_partitions.csv",
+      "sha256": "932748d6c6de35869f7f0a54bcd75f7f968f97bd10ab605fb9d5e8d5e933fa1c"
+    },
+    {
+      "bytes": 2055,
+      "label": "run_as11_funded_delay.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_funded_delay.json",
+      "sha256": "d4c5daaa2c6cb319da090b1a1741676e3a553e115ebac10c4b42388456e8ede4"
+    },
+    {
+      "bytes": 2107,
+      "label": "run_as11_opportunity_decomposition.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_opportunity_decomposition.csv",
+      "sha256": "999322a2b30f1a29f750bd37cd572e86ae0936c96dd3efecd0fa88faa8117794"
+    },
+    {
+      "bytes": 6819816,
+      "label": "run_as11_partition_events.parquet",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_partition_events.parquet",
+      "sha256": "ff5297cff3d65ab80d0930805227c4494141a378522f0f8e4b0538869a95f9bc"
+    },
+    {
+      "bytes": 4683,
+      "label": "run_as11_partition_stats.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_partition_stats.csv",
+      "sha256": "26f29d70007b873a8624992b95a5f66eaed9bec4b3ae0ffbb27ef0cd2365658f"
+    },
+    {
+      "bytes": 189118,
+      "label": "run_as11_placebo_paths.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_placebo_paths.csv",
+      "sha256": "794c427587396a55df11a88ed90e75171eea47f35dd8c88521165e6438280aa1"
+    },
+    {
+      "bytes": 6045,
+      "label": "run_as11_placebo_summary.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_placebo_summary.csv",
+      "sha256": "8ada177fc2876061756c73842e0505bc773857391196cfd43bd28fe92c350585"
+    },
+    {
+      "bytes": 815,
+      "label": "run_as11_primary_unresolved_cases.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_primary_unresolved_cases.csv",
+      "sha256": "97f9f1a9c9ef352c6006fbb601051394e8e4d4f4719c16b3a233b959b4cdd4a4"
+    },
+    {
+      "bytes": 19020,
+      "label": "run_as11_quintile_analysis.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_quintile_analysis.csv",
+      "sha256": "73260a9e1c53cfd6e152fc6dfd1cba1f5218d15c4d85b5452d57966e7ea962e3"
+    },
+    {
+      "bytes": 2609,
+      "label": "run_as11_quintile_paired_comparisons.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_quintile_paired_comparisons.csv",
+      "sha256": "5f9695a367b5836156a21fcf5b7c62804475f5ca67a0b60c6088b99a2605135d"
+    },
+    {
+      "bytes": 926,
+      "label": "run_as11_strongest_year_sensitivity.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_strongest_year_sensitivity.csv",
+      "sha256": "9df6682f1adf376420f3e39325cd7c5026bc18b0454762c2ae270f6f291bfb6e"
+    },
+    {
+      "bytes": 985,
+      "label": "run_as11_unresolved_name_sensitivity.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_unresolved_name_sensitivity.json",
+      "sha256": "ecbd9ff189653183a38130afbd8b67bc325532503911856aa8fbbb6e824add83"
+    },
+    {
+      "bytes": 1591,
+      "label": "run_as11_window_shift.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/as11_window_shift.csv",
+      "sha256": "11f77f359070e5aa786841bf48354741c0d44f6cbf9322610cf79ac41a0c254b"
+    },
+    {
+      "bytes": 7021,
+      "label": "run_checks.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/checks.json",
+      "sha256": "6cb0105a7ad8123d61551a60e69bf98679acc90984445288247c6336bfe69961"
+    },
+    {
+      "bytes": 1584,
+      "label": "run_config_snapshot.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/config_snapshot.json",
+      "sha256": "a4de751e94db7e5cfab30c7d11c8070075dbd88c727d290403e338b781eb6a3b"
+    },
+    {
+      "bytes": 19223,
+      "label": "run_freeze_manifest.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/freeze_manifest.json",
+      "sha256": "948974877c4886c30a58de4fa1b57bf31bd916b19c93763d23dc6aebdf31c9f3"
+    },
+    {
+      "bytes": 20762,
+      "label": "run_opportunity_stage_summary.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/opportunity_stage_summary.csv",
+      "sha256": "dc72487cb07b165aa36961de95c84833c33ae1fad9b8c9024a2945a9380a7165"
+    },
+    {
+      "bytes": 10952,
+      "label": "run_opportunity_units_comparison.csv",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/opportunity_units_comparison.csv",
+      "sha256": "c59ebcd24bcdcf93efcd2bda75ac63ada4ab7b3b946858b007539fabe77013ad"
+    },
+    {
+      "bytes": 179,
+      "label": "run_pytest.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/pytest.json",
+      "sha256": "01fab2dd2e9ca08ff1ece13970cd12f3f19d6c536898ca3fa593f6ecb57ea5f5"
+    },
+    {
+      "bytes": 98,
+      "label": "run_pytest.log",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/pytest.log",
+      "sha256": "625cd9db075f0d063982baf4c6b8144844ffe79aa412f50047a80fc4dcddb921"
+    },
+    {
+      "bytes": 1998,
+      "label": "run_run.log",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/run.log",
+      "sha256": "99b62620ca2a1aa828435768cd7a96d3dd72a2238a0073cc125d601d855a3cb9"
+    },
+    {
+      "bytes": 27695,
+      "label": "run_step1_reproduction.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/step1_reproduction.json",
+      "sha256": "3511aed2a51066c444b09349cf961827782c7c5d488873963bed534b050a8415"
+    },
+    {
+      "bytes": 67706,
+      "label": "run_step2_opportunity_repair.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/step2_opportunity_repair.json",
+      "sha256": "7fd5a94b236dafc53c6304f2cff119257791ce51a48c823b863fedebb066ac45"
+    },
+    {
+      "bytes": 88873,
+      "label": "run_step3_partition.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/step3_partition.json",
+      "sha256": "fb6aabdf99f1423867469eeccd5796902072f0c8f9acd6d2112d4aa8c28a2850"
+    },
+    {
+      "bytes": 42361,
+      "label": "run_step4_placebo.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/step4_placebo.json",
+      "sha256": "e20f66d7d556b1e0b8dcd2bb6a63598adb5b7625789ff0b572a9d857e08223d3"
+    },
+    {
+      "bytes": 12188,
+      "label": "run_step5_timing.json",
+      "path": "/mnt/nas_nfs/dev/s104/alpha_search/output/as11r/as11r_v1_20261217/step5_timing.json",
+      "sha256": "7f9d3d3b436feb47b67a8503aed954269503010635c4aeec1debfce27ff58fa0"
+    },
+    {
+      "bytes": 29546,
+      "label": "report_docs",
+      "path": "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS11R_REPORT.md",
+      "sha256": "439ae59f7e949a3c81f292bbdd39a1050df364debc8c7f19604b30e2cd0fec57"
+    },
+    {
+      "bytes": 230948,
+      "label": "summary_docs",
+      "path": "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS11R_SUMMARY.csv",
+      "sha256": "6a054c1af5fa0ef37154ebabd772949345bd81bdc231b860ed76d2b8daca97ee"
+    }
+  ],
+  "config_hash": "789a8cfbc20b20ce2cc5e016a649570f3f936aa0bace64a23c5295e8c9efde3a",
+  "generated_at": "2026-12-17T05:08:55.482615+00:00",
+  "implementation_hash": "bb9b283e0a3045171e70400b7899abe55902479540928f47f3f00905305afec2",
+  "input_fingerprint": "4b7a5d390cec168aedfc8ff5a644180f7866596981b3016f4821072da9ae204a",
+  "run_id": "as11r_v1_20261217",
+  "study_id": "AS11R"
+}

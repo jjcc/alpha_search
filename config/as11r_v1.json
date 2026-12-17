@@ -1,0 +1,53 @@
+{
+  "study_id": "AS11R",
+  "version": "v1",
+  "frozen_at": "2026-12-17",
+  "base_batch_config": "config/as08_20_batch_v1.json",
+  "paths": {
+    "output_root": "output/as11r",
+    "docs_dir": "docs/report_audit_review",
+    "as11_run_dir": "output/as11/as08_20_v2_20261217_as11",
+    "as13_run_dir": "output/as13/as08_20_v2_20261217_as13",
+    "as05r_run_dir": "output/as05r/as05r_v1_20261217",
+    "as05r_config": "config/as05r_settlement_v1.json",
+    "as06_config": "config/as06_sector_rotation_v1.json"
+  },
+  "dates": {
+    "warmup_start": "2020-01-02",
+    "first_entry_open": "2021-01-04",
+    "end": "2026-12-14"
+  },
+  "portfolio": {
+    "starting_capital": 100000.0,
+    "max_slots": 20,
+    "slot_weight": 0.05,
+    "cost_bps_per_side": 10.0,
+    "holding_sessions": {"AS11": 5, "AS13": 10}
+  },
+  "frozen_reconciliation_targets": {
+    "AS11_primary_10bp_ending_nav": 99558.11,
+    "AS11_unfiltered_control_10bp_ending_nav": 74385.55
+  },
+  "placebo": {
+    "seeds_start": 11001,
+    "seeds_end": 11500,
+    "draws": 500,
+    "workers": 4,
+    "note": "Deterministic uniform draws from unfiltered trigger set on each date without replacement; preserve original decline ranking and account rules."
+  },
+  "opportunity": {
+    "cost_bps_per_side": 10.0,
+    "checks": {
+      "example_decimal": 0.001,
+      "expected_percent": 0.1,
+      "expected_bp": 10.0
+    }
+  },
+  "decision_constraints": {
+    "no_new_thresholds": true,
+    "no_new_filters": true,
+    "no_model_search": true,
+    "no_promotion": true,
+    "preserve_original_results": true
+  }
+}
