@@ -1,6 +1,8 @@
 # Alpha Search research index
 
-Updated 2026-12-17 UTC · Offline research · Last reviewed revision 9f8e189
+Updated 2026-12-17 UTC · Offline research · Last reviewed revision d327e1d
+
+[AS08–AS20 audit](../report_audit_review/AS08_AS20_AUDIT.md) · [Next verification on 104](../plan_design/AS_BASE_VERIFY_01.md). All thirteen IDs accounted for. Prioritize the AS19 channel and the AS17 persistent top-three comparator. Verify AS20 filing timing and unresolved claims. Keep AS06 equal sectors as a reference. Higher-order value remains untested.
 
 ## Base strategy selection for future work
 
