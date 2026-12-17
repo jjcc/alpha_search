@@ -1,6 +1,14 @@
 # Alpha Search research index
 
-Updated 2026-12-17 · Offline research · Last reviewed revision awaiting final commit
+Updated 2026-12-17 UTC · Offline research · Last reviewed revision 9f8e189
+
+## Base strategy selection for future work
+
+SPY buy-and-hold is a mandatory benchmark. A base strategy can qualify for higher-order research while trailing SPY. Prioritize credible net profitability, drawdown, capital use, costs and stability. State the gap and a plausible mechanism for improvement. Avoid automatic rejection based on the SPY gap alone. Do not credit hypothetical improvements to the base.
+
+The first candidate is the AS06 equal-weight portfolio of eleven sector ETFs. The AS07 pullback rule merits a separate funded feasibility review if stock settlement data permit. See the [independent review](../report_audit_review/AS06_AS07_AUDIT.md). Measure every enhancement against the unchanged base and SPY on identical dates after costs, including skipped winners and changes in exposure.
+
+## Frozen study decisions
 
 **Current decisions (2026-12-17)** — **AS05R: DATA_LIMITED**; **AS06: NO_ADVANCE**; **AS07: DATA_SENSITIVE**. No base strategy has passed or advanced, and no live use is authorized.
 
