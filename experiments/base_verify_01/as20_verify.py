@@ -404,17 +404,56 @@ def build_as20_signals(
                 "latest_quarter_age_days": int(age),
                 "cutoff_utc": cutoff.isoformat(), "cutoff_session": str(cutoff_session),
             }
-        ranked = sorted(records.values(), key=lambda r: (-r["score"], str(r["stable_id"]), int(r["asset_id"])))
-        for rank, r in enumerate(ranked, 1):
-            r["rank"] = rank
-        top = ranked[:100]
-        top_ids = [int(r["asset_id"]) for r in top]
-        schedules[sig_date] = top_ids
-        selected_lists[sig_date] = top_ids
-        nvalid = len(ranked)
-        universe_sched[sig_date] = [(int(r["asset_id"]), 1.0 / nvalid) for r in ranked] if nvalid > 0 else []
-        valid_meta_by_date[sig_date] = {int(r["asset_id"]): r for r in ranked}
-        rank_by_date[sig_date] = {int(r["asset_id"]): int(r["rank"]) for r in ranked}
+        nvalid = len(records)
+        if mode == "original":
+            # Replicate the previous implementation's actual ordering: numpy NaN
+            # scores are inserted into a Polars float column, NaN is not null, and
+            # descending Polars sort places NaN before finite values. Therefore the
+            # previous top-100 picked non-finite-score names first (tie by stable_id).
+            all_entries = []
+            for i in range(len(ids)):
+                aid = int(ids[i])
+                rec = records.get(aid)
+                if rec is not None:
+                    entry = dict(rec)
+                    entry["valid_finite_score"] = True
+                    entry["_sort_key"] = (1, -float(rec["score"]), str(rec["stable_id"]), aid)
+                else:
+                    entry = {
+                        "asset_id": aid, "ticker": tickers[i], "stable_id": stable_ids[i],
+                        "score": float("nan"), "valid_finite_score": False,
+                        "_sort_key": (0, str(stable_ids[i]), aid),
+                    }
+                all_entries.append(entry)
+            all_entries.sort(key=lambda x: x["_sort_key"])
+            for rank, entry in enumerate(all_entries, 1):
+                entry["rank"] = rank
+            ranked_valid = sorted(records.values(), key=lambda r: (-r["score"], str(r["stable_id"]), int(r["asset_id"])))
+            for rank, r in enumerate(ranked_valid, 1):
+                r["valid_only_rank"] = rank
+            # Update valid record ranks to the previous implementation's full ranking.
+            by_id = {e["asset_id"]: e for e in all_entries}
+            for aid, r in records.items():
+                r["rank"] = by_id[aid]["rank"]
+            top_ids = [int(e["asset_id"]) for e in all_entries[:100]]
+            schedules[sig_date] = top_ids
+            selected_lists[sig_date] = top_ids
+            # Previous implementation's d_valid contained every eligible row (NaN passes
+            # is_not_null); its denominator was d_valid.height, so weights were
+            # 1/all_eligible_names, i.e. equal-weight all eligible names regardless of facts.
+            universe_sched[sig_date] = [(int(e["asset_id"]), 1.0 / len(all_entries)) for e in all_entries] if all_entries else []
+            valid_meta_by_date[sig_date] = records
+            rank_by_date[sig_date] = {int(e["asset_id"]): int(e["rank"]) for e in all_entries}
+        else:
+            ranked = sorted(records.values(), key=lambda r: (-r["score"], str(r["stable_id"]), int(r["asset_id"])))
+            for rank, r in enumerate(ranked, 1):
+                r["rank"] = rank
+            top_ids = [int(r["asset_id"]) for r in ranked[:100]]
+            schedules[sig_date] = top_ids
+            selected_lists[sig_date] = top_ids
+            universe_sched[sig_date] = [(int(r["asset_id"]), 1.0 / nvalid) for r in ranked] if nvalid > 0 else []
+            valid_meta_by_date[sig_date] = {int(r["asset_id"]): r for r in ranked}
+            rank_by_date[sig_date] = {int(r["asset_id"]): int(r["rank"]) for r in ranked}
         coverage = float(nvalid / max(1, len(ids)))
         coverage_rows.append({
             "signal_date": str(sig_date), "eligible": int(len(ids)), "valid_score": int(nvalid),
@@ -641,6 +680,20 @@ def c_reconcile_as20(config: Mapping[str, Any], stock_market: Mapping[str, Any],
             mismatched_dates.append(str(d))
     checks.append(_check("AS20_original_signal_replica_matches_previous", "C_AS20", "PASSED" if rank_match else "FAILED",
                          f"original-replica top100 ranks match saved decision_context on {len(orig_signals['schedule'])-len(mismatched_dates)}/{len(orig_signals['schedule'])} signal dates; mismatches={mismatched_dates[:5]}"))
+    prev_selected_total = sum(len(v) for v in orig_signals["selected_lists"].values())
+    prev_selected_finite = 0
+    prev_zero_valid_months = 0
+    for d, sel in orig_signals["selected_lists"].items():
+        valid_ids = set(orig_signals["valid_meta_by_date"].get(d, {}).keys())
+        cnt = sum(1 for a in sel if int(a) in valid_ids)
+        prev_selected_finite += cnt
+        if cnt == 0 and len(sel) > 0:
+            prev_zero_valid_months += 1
+    checks.append(_check("AS20_previous_implementation_selected_finite_scores", "C_AS20",
+                         "PASSED" if prev_selected_finite == prev_selected_total else "FAILED",
+                         f"previous implementation top100 slots with finite valid score: {prev_selected_finite}/{prev_selected_total}; months with zero valid-score selections: {prev_zero_valid_months}/{len(orig_signals['selected_lists'])}. Cause: Polars descending sort places NaN passed through is_not_null before finite scores, selecting invalid names first.",
+                         previous_selected_finite=prev_selected_finite, previous_selected_total=prev_selected_total,
+                         previous_zero_valid_months=prev_zero_valid_months))
 
     snapshot = snapshot_completeness_check(config, facts_frame, stock_market, rev_signals, log)
     checks.append(_check("AS20_snapshot_completeness_through_cutoff", "C_AS20", snapshot["status"], snapshot["rationale"], details=snapshot))
@@ -901,8 +954,10 @@ def c_reconcile_as20(config: Mapping[str, Any], stock_market: Mapping[str, Any],
     write_csv(out_dir / "AS20_UNRESOLVED_CLAIMS.csv", claim_rows)
     claims_summary = {}
     for r in claim_rows:
-        key = r["run_version"]
-        s = claims_summary.setdefault(key, {"strategy": r["strategy"], "claims_count": 0, "ending_value_sum": 0.0, "locked_dollar_days_sum": 0.0})
+        key = f"{r['run_version']}:{r['strategy']}"
+        s = claims_summary.setdefault(key, {"run_version": r["run_version"], "strategy": r["strategy"],
+                                             "claims_count": 0, "ending_value_sum": 0.0,
+                                             "locked_dollar_days_sum": 0.0})
         s["claims_count"] += 1
         s["ending_value_sum"] += float(r["end_value"] or 0.0)
         s["locked_dollar_days_sum"] += float(r["locked_dollar_days"] or 0.0)
@@ -929,6 +984,31 @@ def c_reconcile_as20(config: Mapping[str, Any], stock_market: Mapping[str, Any],
     out = {
         "checks": checks,
         "facts_summary": facts_summary,
+        "coverage_summary": {
+            "original": {
+                "valid_names_min_mean_max": [min(r["valid_score"] for r in orig_signals["coverage_rows"]),
+                                             float(np.mean([r["valid_score"] for r in orig_signals["coverage_rows"]])),
+                                             max(r["valid_score"] for r in orig_signals["coverage_rows"])],
+                "coverage_min_mean_max": [min(r["coverage"] for r in orig_signals["coverage_rows"]),
+                                          float(np.mean([r["coverage"] for r in orig_signals["coverage_rows"]])),
+                                          max(r["coverage"] for r in orig_signals["coverage_rows"])],
+                "coverage_pass": orig_signals["coverage_pass"],
+                "min_valid_month": orig_signals["min_valid_month"],
+                "min_coverage_month": orig_signals["min_coverage_month"],
+            },
+            "revised": {
+                "valid_names_min_mean_max": [min(r["valid_score"] for r in rev_signals["coverage_rows"]),
+                                             float(np.mean([r["valid_score"] for r in rev_signals["coverage_rows"]])),
+                                             max(r["valid_score"] for r in rev_signals["coverage_rows"])],
+                "coverage_min_mean_max": [min(r["coverage"] for r in rev_signals["coverage_rows"]),
+                                          float(np.mean([r["coverage"] for r in rev_signals["coverage_rows"]])),
+                                          max(r["coverage"] for r in rev_signals["coverage_rows"])],
+                "coverage_pass": rev_signals["coverage_pass"],
+                "min_valid_month": rev_signals["min_valid_month"],
+                "min_coverage_month": rev_signals["min_coverage_month"],
+                "rejection_counts": rev_signals["rejection_counts"],
+            },
+        },
         "snapshot_completeness": snapshot,
         "accession_summary": dict(acc_summary),
         "rank_summary": dict(rank_summary),
