@@ -640,6 +640,14 @@ def a3_circular_shifts_and_reference(config: Mapping[str, Any], raw: Mapping[str
     return out
 
 
+def remove_spell_targets(seq: np.ndarray, rel_exit: int, rel_reentry: int | None) -> np.ndarray:
+    """Return targets with one cash spell's exit and paired re-entry removed."""
+    modified = np.asarray(seq, dtype=int).copy()
+    stop = int(rel_reentry) if rel_reentry is not None else len(modified)
+    modified[rel_exit:stop] = 1
+    return modified
+
+
 def a4_as19_spell_removals(config: Mapping[str, Any], raw: Mapping[str, Any], a1: Mapping[str, Any],
                            a2: Mapping[str, Any], log: Any) -> dict[str, Any]:
     cap = float(config["etf"]["starting_capital"])
@@ -654,11 +662,9 @@ def a4_as19_spell_removals(config: Mapping[str, Any], raw: Mapping[str, Any], a1
     for sp in a2["spells"]:
         rel_exit = int(sp["exit_relative_index"])
         rel_reentry = sp["reentry_relative_index"]
-        stop = int(rel_reentry) if rel_reentry is not None else len(seq)
-        modified = seq.copy()
         # Removing the exit and paired re-entry keeps the position invested through
         # the entire cash spell, including the exit open session.
-        modified[rel_exit:stop] = 1
+        modified = remove_spell_targets(seq, rel_exit, rel_reentry)
         sched = schedule_from_opening_targets(raw["sessions"], start_idx, end_idx, modified, spy_i)
         res = simulate_etf_schedule(raw, sched, cost_bps=10.0, starting_capital=cap,
                                     start_date=start, end_date=end, record_details=False)

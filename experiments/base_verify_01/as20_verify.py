@@ -14,6 +14,11 @@ import polars as pl
 
 from .common import file_hash, jsonable, money, num, pct, resolve_path, write_csv, write_json
 
+def as20_status_from_unresolved(ending_fraction: float, mean_exposure: float) -> str:
+    """Preserve DATA_LIMITED whenever either 1% unresolved-exposure tolerance fails."""
+    return "DATA_LIMITED" if (ending_fraction > 0.01 or mean_exposure > 0.01) else "VERIFIED_REPLAY"
+
+
 def _check(name: str, group: str, status: str, message: str, **extra: Any) -> dict[str, Any]:
     if status not in {"PASSED", "FAILED", "NOT_RUN"}:
         raise ValueError(status)
