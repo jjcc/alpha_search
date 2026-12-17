@@ -1,0 +1,31 @@
+{
+  "files": {
+    "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_CASES.csv": {
+      "bytes": 47290,
+      "sha256": "7669093d5ba6821b5363f3c921e77b3c896b97833f93096fe058aa70cd416c96"
+    },
+    "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_DECISIONS.json": {
+      "bytes": 7496,
+      "sha256": "6c452d62a1f12b277b46f25ca3631a606bd106929f2e28f65d822e3afe69de67"
+    },
+    "/home/jchen/workspaces/alpha_search/docs/report_audit_review/AS05R_REPORT.md": {
+      "bytes": 11921,
+      "sha256": "a801474465a4cae633369122860c1a8492ae62276f284a7f0edf0c6a88f617e5"
+    },
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02/artifacts_manifest.json": {
+      "bytes": 15127,
+      "sha256": "720b21bd1f937d383b3eecf141c336e7d0f6550c44d98a880475e2e25be2bcde"
+    },
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02/decisions.json": {
+      "bytes": 6247,
+      "sha256": "607af7f4a433afd6be2e979a61a101cb4079a7094b09e1fe40aa9ea6435ac861"
+    },
+    "/mnt/nas_nfs/dev/s104/alpha_search/output/as05r_dev/as05r_dev_02/summary.json": {
+      "bytes": 154353,
+      "sha256": "f11fdf138c721c642043447fbf686378fba21f3200796bc5f58f81e77407c3fe"
+    }
+  },
+  "generated_at": "2026-12-17T01:51:27.277328+00:00",
+  "run_id": "as05r_dev_02",
+  "study_id": "AS05R"
+}

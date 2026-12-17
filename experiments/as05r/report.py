@@ -63,8 +63,8 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     lines.append("")
     lines.append("## Before/after economics at 10 bp (continuous account)")
     lines.append("")
-    lines.append("| Row | Selection / valuation | Ending NAV | CAGR | Max DD | Tradable exposure | Idle cash | Locked exposure | Avg positions | Mean annual turnover | Costs | Missing entries | Skipped fills | Unresolved ending | Unresolved % NAV |")
-    lines.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    lines.append("| Row | Selection / valuation | Ending NAV | CAGR | Max DD | Tradable exposure | Idle cash | Locked exposure | Avg positions | Mean annual turnover | Costs | Missing entries | Skipped fills | Unresolved ending | Unresolved claims | Unresolved % NAV |")
+    lines.append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     row_defs = [
         ("1", "Frozen AS05 carry", attribution.get("row1_frozen")),
         ("2", "Corrected valuation/bookkeeping, original selections", attribution.get("row2_corrected_bookkeeping")),
@@ -82,9 +82,11 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
             f"| {rid} | {label} | {_money(m.get('ending_nav'))} | {_pct(m.get('cagr'))} | {_pct(m.get('max_drawdown_signed'))} | "
             f"{_pct(m.get('mean_tradable_exposure'))} | {_pct(m.get('mean_idle_cash_fraction'))} | {_pct(m.get('mean_locked_exposure'))} | "
             f"{_num(m.get('mean_positions'), 1)} | {_num(m.get('mean_annual_turnover'), 3)} | {_money(m.get('costs_dollars'))} | "
-            f"{int(m.get('missing_trades', 0))} | {int(m.get('skipped_fills', 0))} | {_money(m.get('ending_unresolved_value'))} | {_pct(unres_pct)} |"
+            f"{int(m.get('missing_trades', 0))} | {int(m.get('skipped_fills', 0))} | {_money(m.get('ending_unresolved_value'))} | "
+            f"{_money(m.get('ending_unresolved_claims'))} | {_pct(unres_pct)} |"
         )
     lines.append("")
+    lines.append("Unresolved ending is suspended equities plus unresolved terminal claims; unresolved claims excludes still-suspended temporary gaps. Row 1 uses the frozen AS05 unresolved claim series. Missing entries and skipped fills both count unfilled target allocations because of missing opens or insufficient cash.")
     lines.append("### Stepwise changes")
     lines.append("")
     lines.append("| Step | Δ NAV | Δ CAGR | Δ Max DD | Δ Tradable exp. | Δ Idle cash | Δ Locked exp. | Δ Avg positions | Δ Turnover | Δ Costs | Δ Missing + skipped |")
@@ -106,13 +108,13 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     lines.append("")
     lines.append("| Cost | Carry ending NAV | Carry CAGR | Carry max DD | Fixed-order stress ending NAV | Stress CAGR | Stress max DD | Carry class | Stress class |")
     lines.append("|---|---:|---:|---:|---:|---:|---:|---|---|")
-    for label in ("0bp", "5bp_bridge", "10bp", "25bp"):
+    for label, display in (("0bp", "0 bp"), ("5bp_bridge", "5 bp"), ("10bp", "10 bp"), ("25bp", "25 bp")):
         m = (r4.get("metrics_by_cost") or {}).get(label) or {}
         s = (r4.get("stress_metrics_by_cost") or {}).get(label) or {}
         c_cls = r4.get("classification", {}).get("classification") if label == "10bp" else ""
         s_cls = r4.get("stress_classification", {}).get("classification") if label == "10bp" else ""
         lines.append(
-            f"| {label} | {_money(m.get('ending_nav'))} | {_pct(m.get('cagr'))} | {_pct(m.get('max_drawdown_signed'))} | "
+            f"| {display} | {_money(m.get('ending_nav'))} | {_pct(m.get('cagr'))} | {_pct(m.get('max_drawdown_signed'))} | "
             f"{_money(s.get('ending_nav'))} | {_pct(s.get('cagr'))} | {_pct(s.get('max_drawdown_signed'))} | {c_cls or '—'} | {s_cls or '—'} |"
         )
     lines.append("")
@@ -185,10 +187,10 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     lines.append(f"- Stage A classifications: corrected carry **{decisions.get('carry_classification')}**, fixed-order stress **{decisions.get('stress_classification')}**, isolate diagnostic **{decisions.get('diagnostic_isolate_classification')}**, settlement diagnostic **{decisions.get('diagnostic_settlement_classification')}**.")
     lines.append(f"- Reconciliation passed: {'yes' if decisions.get('reconciliation_passed') else 'NO'}; unverified terminal claims remain: {decisions.get('unverified_terminal_claims_remain')}.")
     lines.append(f"- Ending classification of corrected primary: cash {_money(carry_m.get('ending_cash'))}; receivables {_money(carry_m.get('ending_receivables'))}; tradable equities {_money(carry_m.get('ending_tradable_equities'))}; suspended equities {_money(carry_m.get('ending_suspended_equities'))}; unresolved claims {_money(carry_m.get('ending_unresolved_claims'))}; sum equals ending NAV {_money(carry_m.get('ending_nav'))}.")
-    lines.append(f"- Split stale-mark reciprocal adjustments in corrected primary: {int(carry_m.get('split_stale_mark_adjustments', 0))} held-position events; daily tradability is classified separately from reserved slots (mean reserved slots {_num(carry_m.get('mean_reserved_slots'), 2)}).")
+    lines.append(f"- Split stale-mark reciprocal adjustments in corrected primary: {int(carry_m.get('split_stale_mark_adjustments', 0))} held-position events coincided with missing closes (the fixture separately verifies reciprocal share/mark adjustment); daily tradability is classified separately from reserved slots (mean reserved slots {_num(carry_m.get('mean_reserved_slots'), 2)}). Verified settlement events applied in corrected primary: {int(carry_m.get('settlement_events_applied', 0))} (stock conversions {int(carry_m.get('stock_conversions', 0))}; documented extinguishments {int(carry_m.get('extinguishments', 0))}). Local reference/action tables contain no documented merger/delisting consideration terms, so unresolved terminal claims remain at the split-adjusted last valid mark and never infer consideration from the last quote.")
     miss = decisions.get("smallest_missing_evidence") or {}
     if miss:
-        lines.append(f"- Smallest missing source/event set by affected dollar-days: {miss.get('description')} ({miss.get('ending_cases')} ending cases, {_money(miss.get('ending_economic_value'))} ending mark, {_money(miss.get('locked_dollar_days'))} locked dollar-days; top cases {miss.get('top_cases')}).")
+        lines.append(f"- Smallest missing source/event set by affected dollar-days: {miss.get('description')}. Top corrected-primary unresolved ending cases: {miss.get('top_cases')}.")
     if decisions.get("why_limited"):
         lines.append(f"- Why limited: {'; '.join(decisions.get('why_limited'))}.")
     lines.append("")
@@ -199,7 +201,7 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     rec = summary.get("reconciliation") or {}
     lines.append(f"- Frozen AS05 reconciliation to report within ${rec.get('tolerance_usd')}: passed **{rec.get('passed')}**; carry/spy/zero/zero-spy ending NAVs {_money(rec.get('carry_primary_10bp'))} / {_money(rec.get('carry_spy_10bp'))} / {_money(rec.get('zero_primary_10bp'))} / {_money(rec.get('zero_spy_10bp'))}; ending claims {rec.get('ending_claim_count')} summing {_money(rec.get('ending_claim_carry_value'))}; stale-mark log rows {rec.get('stale_mark_log_rows')} (unique {rec.get('stale_mark_unique_asset_sessions')}).")
     ident = summary.get("corrected_identity") or {}
-    lines.append(f"- Corrected identity build: {ident.get('segments')} dated segments → {ident.get('econ_assets')} economic assets; verified continuity links {ident.get('continuity_links')}; rejected links {ident.get('rejected_links_total')} by reason {ident.get('rejected_link_reasons')}; ambiguous split tickers {ident.get('split_ambiguous_tickers')}; original-asset mapping duplicates {ident.get('mapping_duplicates')} / unmapped orders {ident.get('mapping_unmapped')}.")
+    lines.append(f"- Corrected identity build: {ident.get('segments')} dated segments → {ident.get('econ_assets')} economic assets; verified continuity links {ident.get('continuity_links')}; rejected links {ident.get('rejected_links_total')} by reason {ident.get('rejected_link_reasons')}; ambiguous split tickers {ident.get('split_ambiguous_tickers')}; original-asset mapping duplicates {ident.get('mapping_duplicates')} / unmapped orders {ident.get('mapping_unmapped')}; date-aware identity mappings {ident.get('mapping_date_aware_remaps', 0)} (same-ticker reuse or identity splits mapped by signal date; any remaining skipped row-3 entries are original selections whose old identity had ended before entry or frozen missing-open names).")
     elig = ident.get("eligibility_253_session_correction") or {}
     if elig and "error" not in elig:
         lines.append(f"- 253-session eligibility comparison on {elig.get('signal_dates_compared')} signal dates: frozen mean {_num(elig.get('frozen_mean_eligible'), 1)} vs corrected {_num(elig.get('corrected_mean_eligible'), 1)}; common name-dates {elig.get('common_name_dates')}, added {elig.get('added_name_dates')}, removed {elig.get('removed_name_dates')} (unique economic assets added {elig.get('added_unique_economic_assets')}, removed {elig.get('removed_unique_economic_assets')}).")
@@ -221,6 +223,10 @@ def build_report(summary: Mapping[str, Any], config: Mapping[str, Any], path: Pa
     lines.append("")
     lines.append(f"- Run directory: `{summary.get('run_dir')}`")
     lines.append(f"- Compact case CSV: `{summary.get('cases_csv_path')}`")
+    if summary.get("decisions_json_path"):
+        lines.append(f"- Machine-readable decisions: `{summary.get('decisions_json_path')}`")
+    if summary.get("checksums_json_path"):
+        lines.append(f"- Machine-readable checksums: `{summary.get('checksums_json_path')}`; full artifact manifest: `{Path(str(summary.get('run_dir'))) / 'artifacts_manifest.json'}`")
     lines.append(f"- Config hash: `{(summary.get('manifest') or {}).get('config_hash')}`")
     lines.append(f"- Input manifest hash: `{(summary.get('manifest') or {}).get('manifest_hash')}`")
     lines.append(f"- Implementation hash: `{(summary.get('manifest') or {}).get('implementation_hash')}`")

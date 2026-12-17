@@ -914,12 +914,23 @@ def build_corrected_dataset(
     as05_opens = np.load(as05_cache_dir / "asset_opens.npy")
     as05_closes = np.load(as05_cache_dir / "asset_closes.npy")
     as05_sessions = pl.read_parquet(as05_cache_dir / "sessions.parquet")["trade_date"].to_list()
+    extra_by_kind_ticker = {
+        (str(r["kind"]), str(r["ticker"])): int(r["asset_id"])
+        for r in econ_assets.iter_rows(named=True)
+        if str(r["kind"]) != "economic"
+    }
     orig_map_rows = []
     for row in as05_assets.iter_rows(named=True):
         a = int(row["asset_id"])
         if row.get("kind") != "episode":
-            orig_map_rows.append({"old_asset_id": a, "old_ticker": row["ticker"], "new_asset_id": None,
-                                  "new_ticker": None, "mapping_reason": f"extra_{row.get('kind')}"})
+            old_kind = str(row.get("kind"))
+            mapped_extra = extra_by_kind_ticker.get((old_kind, str(row["ticker"])))
+            orig_map_rows.append({
+                "old_asset_id": a, "old_ticker": row["ticker"],
+                "new_asset_id": mapped_extra,
+                "new_ticker": tickers[mapped_extra] if mapped_extra is not None else None,
+                "mapping_reason": f"extra_{old_kind}" if mapped_extra is None else f"extra_same_ticker_kind:{mapped_extra}",
+            })
             continue
         ticker = row["ticker"]
         valid = np.flatnonzero(np.isfinite(as05_closes[a]))
@@ -1009,6 +1020,53 @@ def build_corrected_dataset(
     if cache_dir is not None:
         _save_corrected_cache(result, config, cache_dir)
     return result
+
+
+def build_econ_segment_lookup(corrected_data: Mapping[str, Any]) -> dict[str, list[tuple[int, date, date]]]:
+    """Map a ticker to all corrected economic segments with their bar ranges."""
+    out: dict[str, list[tuple[int, date, date]]] = defaultdict(list)
+    sdf = corrected_data.get("segments_df")
+    if sdf is not None and hasattr(sdf, "height") and sdf.height:
+        for r in sdf.iter_rows(named=True):
+            fb, lb = r.get("first_bar"), r.get("last_bar")
+            if fb is None or lb is None:
+                continue
+            out[str(r["ticker"])].append((int(r["econ_id"]), fb, lb))
+    else:
+        for seg in corrected_data.get("segments", []) or []:
+            fb, lb = seg.first_bar, seg.last_bar
+            if fb is None or lb is None:
+                continue
+            out[str(seg.ticker)].append((int(seg.econ_id), fb, lb))
+    for ticker, rows in out.items():
+        rows.sort(key=lambda x: (x[1], x[2], x[0]))
+    return dict(out)
+
+
+def map_old_asset_to_econ_on_date(
+    lookup: Mapping[str, list[tuple[int, date, date]]],
+    old_to_econ: Mapping[int, int | None],
+    old_asset_id: int,
+    ticker: str,
+    at_date: date,
+) -> int | None:
+    """Resolve an original AS05 ticker asset to the corrected economic ID active on a date."""
+    static = old_to_econ.get(int(old_asset_id))
+    segs = lookup.get(str(ticker), [])
+    if not segs:
+        return int(static) if static is not None else None
+    econ_ids = {int(x[0]) for x in segs}
+    if len(econ_ids) == 1:
+        return int(segs[0][0])
+    active = [s for s in segs if s[1] <= at_date <= s[2]]
+    if active:
+        active.sort(key=lambda s: (s[1], s[2], s[0]))
+        return int(active[-1][0])
+    # If the ticker has multiple identities and none is active on this date,
+    # keep the static overlap mapping rather than jumping into a future identity.
+    if static is not None:
+        return int(static)
+    return None
 
 
 def _save_corrected_cache(data: Mapping[str, Any], config: Mapping[str, Any], cache_dir: Path) -> None:

@@ -11,7 +11,12 @@ import numpy as np
 import polars as pl
 
 from .common import load_config, resolve_path
-from .data import find_as05_cache, load_corrected_cache
+from .data import (
+    build_econ_segment_lookup,
+    find_as05_cache,
+    load_corrected_cache,
+    map_old_asset_to_econ_on_date,
+)
 from .portfolio import (
     DividendEvent,
     MarketDataR,
@@ -150,21 +155,36 @@ def build_corrected_market(data: Mapping[str, Any]) -> MarketDataR:
 def mapped_original_schedule(config: Mapping[str, Any], corrected_data: Mapping[str, Any]) -> tuple[dict[date, list[int]], dict[str, Any]]:
     frozen = load_as05_frozen_data(config)
     old_to_econ = corrected_data["old_to_econ"]
+    lookup = build_econ_segment_lookup(corrected_data)
     mapped: dict[date, list[int]] = {}
     duplicates = []
     unmapped = []
+    date_aware_remaps = []
     for sd, assets in frozen["schedule"].items():
         out = []
         seen = set()
         for a in assets:
-            e = old_to_econ.get(int(a))
+            ticker = frozen["market"].tickers[int(a)]
+            e = map_old_asset_to_econ_on_date(lookup, old_to_econ, int(a), ticker, sd)
+            static_e = old_to_econ.get(int(a))
             if e is None:
-                unmapped.append({"signal_date": str(sd), "old_asset_id": int(a), "ticker": frozen["market"].tickers[int(a)]})
+                unmapped.append({"signal_date": str(sd), "old_asset_id": int(a), "ticker": ticker})
                 continue
+            if static_e != e:
+                date_aware_remaps.append({
+                    "signal_date": str(sd), "old_asset_id": int(a), "ticker": ticker,
+                    "static_new_asset_id": int(static_e) if static_e is not None else None,
+                    "mapped_new_asset_id": int(e),
+                })
             if int(e) in seen:
                 duplicates.append({"signal_date": str(sd), "old_asset_id": int(a), "new_asset_id": int(e)})
                 continue
             seen.add(int(e))
             out.append(int(e))
         mapped[sd] = out
-    return mapped, {"duplicate_mappings": duplicates, "unmapped_orders": unmapped}
+    return mapped, {
+        "duplicate_mappings": duplicates,
+        "unmapped_orders": unmapped,
+        "date_aware_remaps": date_aware_remaps,
+        "date_aware_remap_count": len(date_aware_remaps),
+    }

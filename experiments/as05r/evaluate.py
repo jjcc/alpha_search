@@ -166,6 +166,9 @@ def compute_metrics(
         "daily_reconciliations": int(result.get("daily_reconciliations", 0)),
         "failed_reconciliations": int(result.get("failed_reconciliations", 0)),
     }
+    # Compatibility aliases used by the report and decision record.
+    metrics["ending_unresolved_fraction_of_nav"] = metrics["unresolved_ending_fraction_of_nav"]
+    metrics["ending_unresolved_claims_fraction_of_nav"] = metrics["unresolved_claims_ending_fraction_of_nav"]
     return metrics
 
 
@@ -243,6 +246,7 @@ def compute_frozen_row1_metrics(
     start_session = sessions.index(dates[0]); end_session = sessions.index(dates[-1])
     market = frozen_data["market"]
     tradable_frac = []
+    tradable_values = []
     positions_count = []
     for idx, t in enumerate(range(start_session, end_session + 1)):
         pos = pos_list[idx]
@@ -251,7 +255,9 @@ def compute_frozen_row1_metrics(
         for a, qty in pos.items():
             if np.isfinite(market.opens[a, t]) and market.opens[a, t] > 0 and np.isfinite(market.closes[a, t]) and market.closes[a, t] > 0:
                 tv += qty * float(market.closes[a, t])
+        tradable_values.append(tv)
         tradable_frac.append(tv / float(nav[idx]) if abs(nav[idx]) > 1e-12 else 0.0)
+    unresolved_series = prim["unresolved_value"].to_numpy().astype(float)
     base = compute_metrics(
         {
             "label": "frozen_as05_carry", "mode": "frozen_fixed", "cost_bps": 10.0,
@@ -259,9 +265,13 @@ def compute_frozen_row1_metrics(
             "daily_cash": prim["cash"].to_numpy().astype(float),
             "daily_receivables": prim["receivables"].to_numpy().astype(float),
             "daily_invested_value": prim["invested_value"].to_numpy().astype(float),
+            "daily_tradable_value": np.array(tradable_values, dtype=float),
+            "daily_tradable_equities": np.array(tradable_values, dtype=float),
             "daily_locked_value": prim["locked_value"].to_numpy().astype(float),
-            "daily_unresolved_value": prim["unresolved_value"].to_numpy().astype(float),
-            "daily_tradable_exposure": np.array(tradable_frac, dtype=float),
+            "daily_unresolved_value": unresolved_series,
+            "daily_unresolved_claims": unresolved_series,
+            "daily_unresolved_total_value": unresolved_series,
+            "daily_suspended_equities": np.zeros(len(dates), dtype=float),
             "daily_positions_count": np.array(positions_count, dtype=float),
             "daily_cash_fraction": np.array(prim["cash"].to_numpy().astype(float) / np.where(np.abs(nav) > 1e-12, nav, 1.0)),
             "annual_gross_traded_notional": p.get("annual_gross_traded_notional_over_mean_nav", {}),
@@ -280,11 +290,13 @@ def compute_frozen_row1_metrics(
     # Fill metrics only present in frozen summary/daily layout.
     base["mean_tradable_exposure"] = float(np.mean(tradable_frac))
     base["mean_positions"] = float(np.mean(positions_count))
-    unresolved_series = prim["unresolved_value"].to_numpy().astype(float)
     base["mean_unresolved_exposure"] = float(np.mean(unresolved_series / np.where(np.abs(nav) > 1e-12, nav, 1.0)))
     base["ending_unresolved_value"] = float(unresolved_series[-1])
-    base["unresolved_ending_fraction_of_nav"] = float(unresolved_series[-1] / nav[-1]) if abs(nav[-1]) > 1e-12 else None
-    base["ending_unresolved_claims_fraction_of_nav"] = base["unresolved_ending_fraction_of_nav"]
+    frac = float(unresolved_series[-1] / nav[-1]) if abs(nav[-1]) > 1e-12 else None
+    base["unresolved_ending_fraction_of_nav"] = frac
+    base["ending_unresolved_fraction_of_nav"] = frac
+    base["unresolved_claims_ending_fraction_of_nav"] = frac
+    base["ending_unresolved_claims_fraction_of_nav"] = frac
     base["annual_gross_traded_notional_over_mean_nav"] = p.get("annual_gross_traded_notional_over_mean_nav", {})
     base["mean_annual_turnover"] = float(np.mean(list(base["annual_gross_traded_notional_over_mean_nav"].values()))) if base["annual_gross_traded_notional_over_mean_nav"] else 0.0
     base["frozen_summary_metrics"] = {"primary": p, "spy": s}

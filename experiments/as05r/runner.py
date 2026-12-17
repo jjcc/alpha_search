@@ -37,7 +37,13 @@ from .common import (
     stage_fingerprint,
     write_json,
 )
-from .data import build_corrected_dataset, find_as05_cache, load_corrected_cache
+from .data import (
+    build_corrected_dataset,
+    build_econ_segment_lookup,
+    find_as05_cache,
+    load_corrected_cache,
+    map_old_asset_to_econ_on_date,
+)
 from .evaluate import run_attribution
 from .inventory import (
     classify_cases,
@@ -426,7 +432,14 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
                 case_rows = compact_case_rows(merged_cases, config)
                 cases_df = pl.DataFrame(case_rows)
                 cases_df.write_parquet(run_dir / "cases_all.parquet", compression="zstd")
-                csv_text = cases_df.write_csv()
+                csv_df = cases_df.with_columns([
+                    pl.col("locked_dollar_days").round(2),
+                    pl.col("value_days").round(2),
+                    pl.col("quantity").round(6),
+                    pl.col("last_mark").round(6),
+                    pl.col("economic_value").round(2),
+                ])
+                csv_text = csv_df.write_csv()
                 (run_dir / "AS05R_CASES.csv").write_text(csv_text)
                 cases_doc_path = resolve_path(config, "cases_csv_path")
                 cases_doc_path.parent.mkdir(parents=True, exist_ok=True)
@@ -445,11 +458,47 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
                 )
                 inventory_summary["cases_csv_path"] = str(cases_doc_path)
                 inventory_summary["cases_csv_run_path"] = str(run_dir / "AS05R_CASES.csv")
-                # Per-run event class counts for audit.
+                # Per-run event class counts and unresolved ending statistics for audit and decision.
                 inventory_summary["event_classes_by_run"] = {
                     rn: dict(Counter(c.get("event_class") for c in cl))
                     for rn, cl in classified_by_run.items()
                 }
+                by_run = {}
+                for rn, cl in classified_by_run.items():
+                    ending = [c for c in cl if c.get("ending_case")]
+                    unres = [c for c in ending if c.get("status") != "resolved_by_verified_continuity"]
+                    cause_map: dict[str, dict[str, Any]] = {}
+                    for c in unres:
+                        cls = c.get("event_class") or "unclassified"
+                        ent = cause_map.setdefault(cls, {
+                            "event_class": cls, "ending_cases": 0, "ending_economic_value": 0.0,
+                            "locked_dollar_days": 0.0, "tickers": [],
+                        })
+                        ent["ending_cases"] += 1
+                        ent["ending_economic_value"] += float(c.get("end_value") or 0.0)
+                        ent["locked_dollar_days"] += float(c.get("locked_dollar_days") or 0.0)
+                        ent["tickers"].append(c.get("ticker"))
+                    for ent in cause_map.values():
+                        ent["tickers"] = ent["tickers"][:20]
+                    by_run[rn] = {
+                        "cases": len(cl),
+                        "ending_cases": len(ending),
+                        "ending_economic_value": float(sum(float(c.get("end_value") or 0.0) for c in ending)),
+                        "unresolved_ending_cases": len(unres),
+                        "unresolved_ending_economic_value": float(sum(float(c.get("end_value") or 0.0) for c in unres)),
+                        "unresolved_ending_locked_dollar_days": float(sum(float(c.get("locked_dollar_days") or 0.0) for c in unres)),
+                        "total_locked_dollar_days": float(sum(float(c.get("locked_dollar_days") or 0.0) for c in cl)),
+                        "unresolved_ending_by_cause": sorted(
+                            cause_map.values(), key=lambda x: (-x["locked_dollar_days"], x["event_class"])
+                        ),
+                        "top_unresolved_ending_tickers": [
+                            c.get("ticker") for c in sorted(
+                                unres, key=lambda x: (-float(x.get("locked_dollar_days") or 0.0), str(x.get("ticker")))
+                            )[:15]
+                        ],
+                    }
+                inventory_summary["by_run"] = _jsonable(by_run)
+                inventory_summary["mapping_flags"] = _jsonable(mapping_flags)
                 write_json(run_dir / "inventory_summary.json", _jsonable(inventory_summary))
                 stages.finish("inventory_cases", inventory_fp, {"summary": "inventory_summary.json"})
             except Exception as exc:
@@ -528,44 +577,51 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
         else:
             decision = "INCONCLUSIVE"
             reason = f"uncorrected Stage A classification {carry_class} cannot support archive or advance"
-        # Smallest missing source/event set by affected dollar-days for unverified frozen ending claims.
+        # Smallest missing source/event set by affected dollar-days for unresolved ending claims.
         smallest_missing = {}
-        if cases_df.height:
-            unf = cases_df.filter(
-                pl.col("ending_claim_frozen_as05") & (pl.col("status") != "resolved_by_verified_continuity")
-            )
-            if unf.height:
-                grp = unf.group_by("event_class").agg(
-                    pl.len().alias("n"),
-                    pl.col("economic_value").sum().alias("ending_value"),
-                    pl.col("locked_dollar_days").sum().alias("locked_dd"),
-                    pl.col("old_ticker").alias("tickers"),
-                ).sort("locked_dd", descending=True)
-                top = grp.row(0, named=True) if grp.height else None
-                if top:
-                    # Top cases by locked dollar-days across all unresolved frozen ending claims.
-                    top_cases = unf.sort("locked_dollar_days", descending=True).head(10)["old_ticker"].to_list()
-                    total_ending_value = float(unf["economic_value"].sum())
-                    total_locked_dd = float(unf["locked_dollar_days"].sum())
-                    smallest_missing = {
-                        "description": (
-                            f"documented terminal consideration/payment terms and continuity evidence for {unf.height} unresolved frozen ending claims "
-                            f"(${total_ending_value:,.2f} ending mark; ${total_locked_dd:,.2f} locked dollar-days); leading source gap is "
-                            f"{top['event_class']} ({int(top['n'])} cases, ${float(top['locked_dd']):,.2f} locked dollar-days)"
-                        ),
-                        "leading_event_class": top["event_class"],
-                        "leading_event_class_ending_cases": int(top["n"]),
-                        "leading_event_class_ending_economic_value": float(top["ending_value"]),
-                        "leading_event_class_locked_dollar_days": float(top["locked_dd"]),
-                        "event_class": top["event_class"],
-                        "ending_cases": int(unf.height),
-                        "ending_economic_value": total_ending_value,
-                        "locked_dollar_days": total_locked_dd,
-                        "top_cases": top_cases,
-                        "all_unresolved_ending_cases": int(unf.height),
-                        "all_unresolved_ending_economic_value": total_ending_value,
-                        "all_unresolved_ending_locked_dollar_days": total_locked_dd,
-                    }
+        by_run = inventory_summary.get("by_run") or {}
+        row4_run = by_run.get("row4_corrected_primary") or {}
+        row1_run = by_run.get("row1_frozen_carry") or {}
+        def _top_cause(run_stats: Mapping[str, Any]) -> dict[str, Any] | None:
+            causes = run_stats.get("unresolved_ending_by_cause") or []
+            return causes[0] if causes else None
+        top4 = _top_cause(row4_run)
+        top1 = _top_cause(row1_run)
+        if row4_run or row1_run:
+            primary_stats = row4_run if row4_run else row1_run
+            top = top4 if top4 else top1
+            r4_cases = int(row4_run.get("unresolved_ending_cases", 0))
+            r4_value = float(row4_run.get("unresolved_ending_economic_value", 0.0))
+            r4_ldd = float(row4_run.get("unresolved_ending_locked_dollar_days", 0.0))
+            r1_cases = int(row1_run.get("unresolved_ending_cases", unresolved_ending_count_frozen))
+            r1_value = float(row1_run.get("unresolved_ending_economic_value", unresolved_ending_value_frozen))
+            r1_ldd = float(row1_run.get("unresolved_ending_locked_dollar_days", 0.0))
+            if top is not None:
+                smallest_missing = {
+                    "description": (
+                        f"documented terminal consideration/payment terms and continuity evidence for "
+                        f"{r4_cases} unresolved ending cases in the corrected primary "
+                        f"(${r4_value:,.2f} ending mark; ${r4_ldd:,.2f} locked dollar-days), and "
+                        f"{r1_cases} unresolved frozen AS05 ending claims "
+                        f"(${r1_value:,.2f} ending mark; ${r1_ldd:,.2f} locked dollar-days); "
+                        f"leading source gap is {top['event_class']} "
+                        f"({int(top['ending_cases'])} cases, ${float(top['locked_dollar_days']):,.2f} locked dollar-days)"
+                    ),
+                    "leading_event_class": top["event_class"],
+                    "leading_event_class_ending_cases": int(top["ending_cases"]),
+                    "leading_event_class_ending_economic_value": float(top["ending_economic_value"]),
+                    "leading_event_class_locked_dollar_days": float(top["locked_dollar_days"]),
+                    "event_class": top["event_class"],
+                    "ending_cases": r4_cases,
+                    "ending_economic_value": r4_value,
+                    "locked_dollar_days": r4_ldd,
+                    "top_cases": list(row4_run.get("top_unresolved_ending_tickers") or []),
+                    "corrected_primary": row4_run,
+                    "frozen_ending_claims": row1_run,
+                    "all_unresolved_ending_cases": r1_cases,
+                    "all_unresolved_ending_economic_value": r1_value,
+                    "all_unresolved_ending_locked_dollar_days": r1_ldd,
+                }
         decisions = {
             "decision": decision, "reason": reason,
             "reconciliation_passed": reconciliation_passed,
@@ -614,6 +670,8 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
             "split_ambiguous_tickers": corrected_data.get("actions", {}).get("split_ambiguous_tickers", []),
             "mapping_duplicates": len((mapping_flags or {}).get("duplicate_mappings", [])),
             "mapping_unmapped": len((mapping_flags or {}).get("unmapped_orders", [])),
+            "mapping_date_aware_remaps": int((mapping_flags or {}).get("date_aware_remap_count", 0)),
+            "mapping_date_aware_remap_examples": (mapping_flags or {}).get("date_aware_remaps", [])[:20],
             "extra_tickers": corrected_data.get("extra_tickers", []),
         }
         identity_summary["segments"] = identity_summary["segments_count"]
@@ -621,23 +679,34 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
         try:
             frozen_candidates = pl.read_parquet(frozen_data["cache_dir"] / "monthly_candidates.parquet")
             old_to_econ = corrected_data.get("old_to_econ", {})
+            lookup = build_econ_segment_lookup(corrected_data)
             old_elig = frozen_candidates.filter(pl.col("eligible")).with_columns(
-                pl.col("asset_id").replace_strict({int(k): (int(v) if v is not None else -1) for k, v in old_to_econ.items()}, return_dtype=pl.Int32, default=-1).alias("econ_id"),
                 pl.col("signal_date").cast(pl.String).alias("signal_date_str"),
-            ).filter(pl.col("econ_id") >= 0)
+            )
             new_elig = corrected_data["candidates"].filter(pl.col("eligible")).with_columns(
                 pl.col("signal_date").cast(pl.String).alias("signal_date_str"),
             )
-            added_dates = 0; removed_dates = 0; common_dates = 0
-            old_means = []; new_means = []
-            added_assets = set(); removed_assets = set()
-            for sd in sorted(set(old_elig["signal_date_str"].unique().to_list()) | set(new_elig["signal_date_str"].unique().to_list())):
-                old_set = set(int(x) for x in old_elig.filter(pl.col("signal_date_str") == sd)["econ_id"].unique().to_list())
-                new_set = set(int(x) for x in new_elig.filter(pl.col("signal_date_str") == sd)["asset_id"].unique().to_list())
-                old_means.append(len(old_set)); new_means.append(len(new_set))
-                common_dates += len(old_set & new_set)
-                added_dates += len(new_set - old_set); removed_dates += len(old_set - new_set)
-                added_assets |= (new_set - old_set); removed_assets |= (old_set - new_set)
+            old_sets: dict[str, set[int]] = {}
+            new_sets: dict[str, set[int]] = {}
+            all_dates = set(old_elig["signal_date_str"].unique().to_list()) | set(new_elig["signal_date_str"].unique().to_list())
+            for sd in sorted(all_dates):
+                dt = date.fromisoformat(sd)
+                oset = set()
+                for r in old_elig.filter(pl.col("signal_date_str") == sd).iter_rows(named=True):
+                    mapped = map_old_asset_to_econ_on_date(
+                        lookup, old_to_econ, int(r["asset_id"]), str(r["ticker"]), dt,
+                    )
+                    if mapped is not None:
+                        oset.add(int(mapped))
+                old_sets[sd] = oset
+                new_sets[sd] = set(int(x) for x in new_elig.filter(pl.col("signal_date_str") == sd)["asset_id"].unique().to_list())
+            old_means = [len(old_sets[sd]) for sd in sorted(all_dates)]
+            new_means = [len(new_sets[sd]) for sd in sorted(all_dates)]
+            common_dates = sum(len(old_sets[sd] & new_sets[sd]) for sd in all_dates)
+            added_dates = sum(len(new_sets[sd] - old_sets[sd]) for sd in all_dates)
+            removed_dates = sum(len(old_sets[sd] - new_sets[sd]) for sd in all_dates)
+            added_assets = set().union(*(new_sets[sd] - old_sets[sd] for sd in all_dates)) if all_dates else set()
+            removed_assets = set().union(*(old_sets[sd] - new_sets[sd] for sd in all_dates)) if all_dates else set()
             identity_summary["eligibility_253_session_correction"] = {
                 "signal_dates_compared": len(old_means),
                 "frozen_mean_eligible": float(np.mean(old_means)) if old_means else 0.0,
@@ -654,6 +723,11 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
             "wall_seconds": float(time.monotonic() - wall_start),
             "peak_rss_mb": float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0),
         }
+        report_path = resolve_path(config, "report_path")
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        decisions_doc_path = report_path.parent / "AS05R_DECISIONS.json"
+        checksums_doc_path = report_path.parent / "AS05R_CHECKSUMS.json"
+        cases_doc_path = resolve_path(config, "cases_csv_path")
         summary = {
             "study_id": config["study_id"], "run_id": run_id, "generated_at": datetime.now(UTC).isoformat(),
             "decision": decision, "reason": reason, "run_dir": str(run_dir), "command": command,
@@ -673,40 +747,65 @@ def run(config_path: str, run_id: str, output_root_override: str | None = None) 
             "attribution": attribution,
             "inventory": inventory_summary,
             "decisions": decisions,
-            "cases_csv_path": str(resolve_path(config, "cases_csv_path")),
+            "cases_csv_path": str(cases_doc_path),
+            "decisions_json_path": str(decisions_doc_path),
+            "checksums_json_path": str(checksums_doc_path),
             "timing": timing,
         }
         write_json(run_dir / "summary.json", _jsonable(summary))
-        report_path = resolve_path(config, "report_path")
+        decisions_doc = {
+            "study_id": config["study_id"], "run_id": run_id,
+            "generated_at": summary["generated_at"], "decision": decision, "reason": reason,
+            "decisions": _jsonable(decisions),
+            "validation": {
+                "audit_fixtures_passed": (audit_fixtures or {}).get("passed"),
+                "frozen_reconciliation_passed": (reconciliation or {}).get("passed"),
+                "spy_reconciliation_passed": spy_passed,
+                "corrected_ledger_replay_passed": replay_passed,
+                "fixtures_pytest_returncode": pytest_result.get("returncode"),
+            },
+            "manifest": {
+                "config_hash": config_hash, "manifest_hash": manifest_hash,
+                "implementation_hash": impl_hash,
+            },
+        }
+        write_json(decisions_doc_path, decisions_doc)
         report_text = build_report(_jsonable(summary), config, run_dir / "AS05R_REPORT.md")
-        report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(report_text)
-        # Artifact checksums after report/summary/cases are final.
+        # Artifact checksums after report/summary/cases/decisions are final.
         artifacts = []
         for p in sorted(run_dir.rglob("*")):
-            if p.is_file():
+            if p.is_file() and p.name != "artifacts_manifest.json":
                 artifacts.append({
                     "path": str(p.relative_to(run_dir)), "bytes": p.stat().st_size,
                     "sha256": file_hash(p),
                 })
-        artifacts.append({
-            "path": str(report_path), "bytes": report_path.stat().st_size,
-            "sha256": file_hash(report_path),
-        })
-        cases_doc = resolve_path(config, "cases_csv_path")
-        artifacts.append({
-            "path": str(cases_doc), "bytes": cases_doc.stat().st_size,
-            "sha256": file_hash(cases_doc),
-        })
-        write_json(run_dir / "artifacts_manifest.json", {
+        for extra in (report_path, cases_doc_path, decisions_doc_path):
+            artifacts.append({
+                "path": str(extra), "bytes": extra.stat().st_size,
+                "sha256": file_hash(extra),
+            })
+        artifacts_manifest = {
             "run_id": run_id, "generated_at": datetime.now(UTC).isoformat(),
             "wall_seconds": timing["wall_seconds"], "peak_rss_mb": timing["peak_rss_mb"],
             "artifacts": artifacts,
-        })
+        }
+        write_json(run_dir / "artifacts_manifest.json", artifacts_manifest)
+        docs_checksums = {
+            "study_id": config["study_id"], "run_id": run_id,
+            "generated_at": artifacts_manifest["generated_at"],
+            "files": {
+                **{str(p): {"bytes": p.stat().st_size, "sha256": file_hash(p)}
+                   for p in (report_path, cases_doc_path, decisions_doc_path, run_dir / "summary.json",
+                              run_dir / "decisions.json", run_dir / "artifacts_manifest.json")},
+            },
+        }
+        write_json(checksums_doc_path, docs_checksums)
         print(json.dumps({
             "run_id": run_id, "decision": decision, "reason": reason,
             "run_dir": str(run_dir), "report": str(report_path),
-            "cases_csv": str(cases_doc), "reconciliation_passed": reconciliation_passed,
+            "cases_csv": str(cases_doc_path), "decisions": str(decisions_doc_path),
+            "checksums": str(checksums_doc_path), "reconciliation_passed": reconciliation_passed,
         }, sort_keys=True, default=str))
         return 0
     except Exception as exc:
