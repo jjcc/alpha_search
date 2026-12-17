@@ -1,0 +1,22 @@
+# AS06 | Can sector rotation beat buying SPY?
+
+Read [parallel operating rules](PARALLEL_104.md). This is the first independent profitability assignment. It uses an ETF-only cash ledger to avoid dependency on stock settlement repairs. The economic question is whether selecting persistent sector leaders adds enough return to compensate for concentration, trading costs and drawdown.
+
+## Freeze one strategy
+
+* Use the fixed US sector ETF set XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLV, XLY. SPY is the mandatory benchmark. Fix the list in advance and acknowledge retrospective instrument selection. Verify identity, presence throughout evaluation, split history and cash distributions for all twelve instruments from local raw bars and action records. Check duplicate, special and capital-gain distributions explicitly. Verify extreme price discontinuities. Do not silently drop an ETF, compress a calendar gap or assume that an empty distribution feed means zero. Use 2020 for warmup, first open 2021-01-04 to closing liquidation 2026-12-14. Require exact exchange sessions including the December 2020 signal and its 126-session history.
+* At each completed month-end close t, rank by trailing 126-session total return through t. Construct the return index from split-consistent daily prices and distributions on ex-date, without future adjustments to eligibility. Highest three receive equal weights. Break ties by ascending ticker. No cash filter, leverage, optimized parameter or discretionary exclusion.
+* Start $100,000. Fractional shares. Calculate target quantities from signal-close account value and closing prices. Adjust overnight splits. At next regular open sell reductions first, then scale purchases pro rata to remaining cash after fees. Assume same-open netting for this primary simulation. Do not use opening prices to change ranks. Track dividends as receivables for existing holders on ex-date and spendable cash on pay date. No interest. Account for terminal receivables separately. Charge actual traded notional including trims, initial purchases and liquidation. Never double-credit distributions through adjusted prices.
+* Run three accounts at 0, 10 and 25 bp per side. Primary rotation, all eleven sectors equal-weighted monthly with identical execution, and SPY bought once at the initial open and held to final close. For SPY invest available cash net of fees using that open. Report a separate dividend-reinvested SPY sensitivity at 10 bp using available dividends at the next open after payment. The single-purchase benchmark governs.
+
+## Answer the decision first
+
+Report continuous net CAGR, gap to SPY in percentage points G, maximum daily drawdown, additional absolute drawdown in points D, ending NAV, utilization, annualized traded notional / mean NAV, fees, dividends, worst year and annual returns including partial 2026. Compare with equal sectors to separate allocation from timing. Reconcile gross versus net and record the number of sector switches. Include the largest sector and calendar-year contributions.
+
+At 10 bp, archive early if net CAGR ≤ 0, G < −2, or G ≤ 0 with D ≥ 0. Write the results even on rejection. If it survives, run only the following diagnostics.
+
+1. Test top two and top four separately at the same lookback. Delay primary purchases one session while keeping sales, signals and planned quantities fixed, adjusting any intervening actions. Report cash drag.
+2. Compare against 500 random sector paths using seed 20263903. Start with three distinct uniform sectors. At each rebalance retain the same number of holdings as the primary did that month, uniformly chosen from the random portfolio. Fill the rest uniformly without replacement from outside its prior holdings. Use the same funding and cost logic. Report turnover, gross and net percentiles. This is a conditional attribution control.
+3. Remove the full calendar year of greatest primary excess return from both return streams. Compound retained daily returns without restarting positions. Report the remaining cumulative advantage. Label this a concentration check.
+
+Return REVIEW_CANDIDATE only if G ≥ max(2, 0.5 × max(D, 0)), primary beats equal sectors at 10 bp, beats SPY at 25 bp and with delayed buys, retains a positive best-year-excluded advantage, exceeds the net random 95th percentile and at least one neighboring size beats SPY. Otherwise return NO_ADVANCE with exact failures. Do not substitute a diagnostic winner. A candidate still requires fresh validation.
