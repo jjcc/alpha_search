@@ -1,0 +1,132 @@
+{
+  "study_id": "AS05R",
+  "config_version": "v1",
+  "frozen_at": "2026-12-16",
+  "seed": 20263903,
+  "paths": {
+    "bar_dir": "shared/eroya_parquet/us-stocks-day-aggs",
+    "bar_glob": "shared/eroya_parquet/us-stocks-day-aggs/year=*/data.parquet",
+    "reference_dir": "shared/eroya_reference",
+    "dated_directory": "shared/eroya_reference/dated_directory.parquet",
+    "security_master": "shared/eroya_reference/security_master.parquet",
+    "splits": "shared/eroya_reference/splits.parquet",
+    "dividends": "shared/eroya_reference/dividends.parquet",
+    "corporate_actions": "shared/eroya_reference/corporate_actions.parquet",
+    "adj_factors": "shared/eroya_reference/adj_factors.parquet",
+    "coverage": "shared/eroya_reference/coverage.json",
+    "as05_run_dir": "output/as05/as05_v1_20261216",
+    "output_root": "output/as05r",
+    "report_path": "docs/report_audit_review/AS05R_REPORT.md",
+    "cases_csv_path": "docs/report_audit_review/AS05R_CASES.csv",
+    "research_index_path": "docs/others/RESEARCH_INDEX.md"
+  },
+  "dates": {
+    "warmup_start": "2020-01-02",
+    "target_start": "2021-01-01",
+    "first_entry_open": "2021-01-04",
+    "end": "2026-12-14"
+  },
+  "universe": {
+    "security_types": ["CS"],
+    "primary_exchanges": ["XNYS", "XNAS"],
+    "exclude_when_issued": true,
+    "one_share_class_per_issuer": true,
+    "exclude_tickers": ["SPY", "QQQ", "IWM"],
+    "excluded_ambiguous_split_tickers": ["PMD", "QBAK", "RELV", "SFE", "SLG", "TTSH"]
+  },
+  "liquidity": {
+    "minimum_raw_close": 5.0,
+    "adv_sessions": 20,
+    "minimum_adv": 10000000.0,
+    "minimum_raw_volume": 300000.0
+  },
+  "signal": {
+    "required_sessions": 253,
+    "skip_sessions": 21,
+    "lookback_sessions": 252,
+    "mom6_lookback_sessions": 126,
+    "score": "close[t-21] / close[t-252] - 1",
+    "uses_split_consistent_prices": true,
+    "dividend_adjusted_signal": false
+  },
+  "portfolio": {
+    "starting_capital": 100000.0,
+    "portfolio_size": 100,
+    "target_weight": 0.01,
+    "fractional_shares": true,
+    "long_only": true,
+    "leverage": 0.0
+  },
+  "costs_bps_per_side": {
+    "zero": 0.0,
+    "bridge": 5.0,
+    "primary": 10.0,
+    "stress": 25.0
+  },
+  "execution": {
+    "entry": "next_regular_open",
+    "simultaneous_target_weight_rebalance": true,
+    "sale_proceeds_usable_at_open": true,
+    "missing_entry": "idle_cash_until_next_rebalance",
+    "retry_unfilled_mandatory_exits": true,
+    "locked_valuation": "split_adjusted_last_valid_mark",
+    "apply_actions_before_orders": true,
+    "cease_trading_evidence_only": true,
+    "remove_final_bar_knowledge": true,
+    "receivables_cannot_fund_trades": true
+  },
+  "benchmark": {
+    "ticker": "SPY",
+    "entry": "first_portfolio_open",
+    "hold_to": "final_close",
+    "include_distributions": true,
+    "use_strategy_cost_bps": true
+  },
+  "gates": {
+    "minimum_full_calendar_years": 4,
+    "archive_if_net_cagr_le": 0.0,
+    "archive_if_gap_lt_points": -2.0,
+    "archive_if_gap_le_zero_and_drawdown_ge_zero": true,
+    "audit_tolerance_unresolved_ending_fraction_of_nav": 0.01,
+    "audit_tolerance_mean_unresolved_exposure": 0.01,
+    "minimum_missing_sessions_for_diagnostic": 20,
+    "require_reconciliation_within_usd": 0.01
+  },
+  "event_rules": {
+    "continuity_rule_version": "as05r-continuity-v1",
+    "verified_same_share_class_rename": "same non-null share_class_figi, non-overlapping dated intervals, adjacent scheduled sessions, and no conflicting non-null CIK",
+    "missing_metadata_inheritance": true,
+    "skipped_snapshot_does_not_break_same_identity": true,
+    "exchange_change_same_identity_continues": true,
+    "ticker_reuse_requires_new_segment": true,
+    "common_cik_without_same_share_class_is_insufficient": true,
+    "same_ticker_figi_change_without_same_share_class_is_not_merged": true,
+    "settlement_rules": {
+      "cash_acquisition": "recognize receivable at effective conversion; credit spendable cash only on documented payment date; receivable cannot fund trades",
+      "stock_acquisition": "convert at documented ratio once; combine existing successor shares without duplication; apply original exit rule to successor positions",
+      "bankruptcy_cancellation": "write off only with documented extinguishment; release slot when shares cancel",
+      "unknown_event": "carry split-adjusted last valid mark; keep capital unavailable and preserve suspended shares",
+      "infer_consideration_from_last_quote": false
+    },
+    "fixed_order_zero_value_stress": "same recorded holdings and orders; mark missing-close equities at zero each missing close and restore at resumption; never transfer haircut to cash or receivables",
+    "diagnostics": {
+      "isolate_after_missing_sessions": "after 20 consecutive missing scheduled closes, isolate claim outside stock slot count; keep cash unavailable",
+      "hypothetical_settlement": "after the same delay release slot and credit synthetic cash at 100% of split-adjusted last mark; track synthetic cash explicitly; prevent double recovery on resumption"
+    }
+  },
+  "inventory": {
+    "stale_event_reconciliation_required": true,
+    "ending_claims_required_count": 60,
+    "ending_claims_required_carry_value": 72408.62,
+    "report_reconciliation_tolerance_usd": 0.01,
+    "days_for_locked_dollar_days": "pos sessions held missing close or locked from close of last valid mark",
+    "case_csv_rank_by": "locked_dollar_days descending"
+  },
+  "decision_rules": {
+    "audit_failure": "AUDIT_FAILED",
+    "data_limited": "DATA_LIMITED",
+    "archive_confirmed": "ARCHIVE_CONFIRMED",
+    "ready_for_stage_b": "READY_FOR_STAGE_B",
+    "stop_after_assignment": true
+  }
+}
