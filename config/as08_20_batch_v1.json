@@ -1,0 +1,37 @@
+{
+  "study_id": "AS08_AS20",
+  "batch_version": "v1",
+  "frozen_at": "2026-12-17",
+  "seed": 20263903,
+  "bootstrap_seed_base": 10400,
+  "paths": {
+    "output_root": "output/base08_20",
+    "as05r_run_dir": "output/as05r/as05r_v1_20261217",
+    "as05r_config": "config/as05r_settlement_v1.json",
+    "as06_config": "config/as06_sector_rotation_v1.json",
+    "industry_labels": "/mnt/nas_share/dev/data/shared/eroya_reference/industry_labels_stocknear_20261110",
+    "sec_facts_dir": "/mnt/nas_share/dev/data/shared/sec/facts/20261207",
+    "sec_submissions_dir": "/mnt/nas_share/dev/data/shared/sec/edgar_submissions_20260912",
+    "minute_dir": "/mnt/nas_share/dev/data/shared/eroya_parquet/us-stocks-minute-aggs",
+    "docs_dir": "docs/report_audit_review"
+  },
+  "dates": {
+    "warmup_start": "2020-01-02",
+    "first_entry_open": "2021-01-04",
+    "end": "2026-12-14"
+  },
+  "portfolio": {
+    "starting_capital": 100000.0,
+    "monthly_portfolio_size": 100,
+    "monthly_weight_per_name": 0.01,
+    "daily_slots": 20,
+    "daily_slot_weight": 0.05
+  },
+  "costs_bps_per_side": {"zero": 0.0, "primary": 10.0, "stress": 25.0},
+  "ids": ["AS08", "AS09", "AS10", "AS11", "AS12", "AS13", "AS14", "AS15", "AS16", "AS17", "AS18", "AS19", "AS20"],
+  "bootstrap_draws": 2000,
+  "bootstrap_block_months": 6,
+  "daily_event_holding_sessions": {"AS11": 5, "AS13": 10},
+  "circular_shifts": 500,
+  "decision_note": "No optimization, higher-order test, risk overlay or automatic promotion."
+}
